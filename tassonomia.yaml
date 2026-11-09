@@ -112,8 +112,10 @@ categorie:
         id: 3
       - nome: "Netflix"
         id: 4
-      - nome: "Altro"
+      - nome: "Xbox"
         id: 5
+      - nome: "Altro"
+        id: 6
 
   - nome: "Divertimento"
     id: 9
@@ -155,16 +157,22 @@ categorie:
     sottocategorie:
       - nome: "Compleanno"
         id: 1
+        tipo: uscita
       - nome: "Natale"
         id: 2
+        tipo: uscita
       - nome: "Anniversario"
         id: 3
+        tipo: uscita
       - nome: "San Valentino"
         id: 4
+        tipo: uscita
       - nome: "Matrimonio"
         id: 5
+        tipo: uscita
       - nome: "Altro"
         id: 6
+        tipo: uscita
 
   - nome: "Viaggi"
     id: 12
@@ -232,4 +240,9 @@ categorie:
   - nome: "Beneficienza"
     id: 17
     tipo: uscita
+    sottocategorie: []
+
+  - nome: "Rimborso"
+    id: 18
+    tipo: entrata
     sottocategorie: []
