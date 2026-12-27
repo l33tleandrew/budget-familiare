@@ -48,8 +48,8 @@ cambiare il comportamento di anno, date o configurazione, leggi lo spec relativo
   script, percorsi o flag della CLI.
 - **I messaggi all'utente** si compongono solo in `componi_messaggio()`, e ognuno è completo.
   Un nuovo stato `chiedi_*` vuole il suo ramo lì, altrimenti il messaggio esce vuoto.
-- **Niente arriva sul foglio** senza conferma esplicita, con la configurazione incompleta, o
-  con `ANNO_BUDGET` diverso dall'anno civile.
+- **Niente arriva sul foglio** con un campo mancante, con la configurazione incompleta, o con
+  `ANNO_BUDGET` diverso dall'anno civile.
 - **L'handler del tool non solleva mai** e ritorna sempre una stringa JSON.
 - **Niente SKILL.md:** in un plugin nessuno la leggerebbe. Quello che il modello deve sapere
   va in `schemas.py`.

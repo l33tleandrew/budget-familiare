@@ -60,9 +60,10 @@ REGISTRA_TRANSAZIONE = {
             "categoria": {
                 "type": "string",
                 "description": (
-                    "Nome o numero. Tentala se ti sembra ovvia, anche senza "
-                    "azzeccarla: se non combacia te la fa scegliere il tool. Non "
-                    "inventarne di nuove. Se non hai idea, ometti."
+                    "Nome o numero. Indicala solo se il messaggio la rende "
+                    "evidente: quello che passi viene registrato senza altre "
+                    "domande. Nel dubbio ometti, la fa scegliere il tool. Non "
+                    "inventarne di nuove."
                 ),
             },
             "sottocategoria": {

@@ -91,8 +91,6 @@ class UtenteCheSaCosaVuole:
 
     def rispondi(self, stato, messaggio):
         self.mostrati.append(messaggio)
-        if stato == "chiedi_conferma":
-            return "sì"
         if stato == "chiedi_data":
             # La data giusta, non quella del caso: certi casi partono da una data
             # inesistente apposta, e ripeterla sarebbe un loop dell'utente finto.
@@ -135,7 +133,8 @@ def esegui_con_utente(caso, modello, solo_messaggio=False):
                         f"il modello ha ripassato qualcosa: {argv}"
                 giro = chiama_script(argv, scritte)
                 if giro.stato == "scritto":
-                    return {"riga": giro.riga, "stati": stati, "utente": utente}
+                    return {"riga": giro.riga, "stati": stati, "utente": utente,
+                            "finale": giro.messaggio}
                 if not giro.stato.startswith("chiedi_"):
                     raise AssertionError(f"stato inatteso: {giro.stato}")
                 stati.append(giro.stato)
@@ -191,11 +190,10 @@ class TestPappagallo(RecuperaDalDialogo):
         fatto, tipo incluso — il solo campo che nessun altro puo' sapere."""
         caso = next(c for c in CASI_CON_RIGA if c["id"] == "ristorante-completo")
         r = esegui_con_utente(caso, ModelloPappagallo(), solo_messaggio=True)
-        conferma = r["utente"].mostrati[-1]
         for atteso in ("Importo:", "30.00 €", "Tipo:", "Uscita",
-                       "Sottocategoria: Ristorante", "Confermi?"):
+                       "Sottocategoria: Ristorante"):
             with self.subTest(atteso=atteso):
-                self.assertIn(atteso, conferma)
+                self.assertIn(atteso, r["finale"])
 
     def test_l_elenco_numerato_e_gia_nel_messaggio(self):
         caso = next(c for c in CASI_CON_RIGA if c["id"] == "categoria-da-chiedere")

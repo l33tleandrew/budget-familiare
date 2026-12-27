@@ -14,7 +14,7 @@
   "casi": [
     {
       "id": "ristorante-completo",
-      "descrizione": "Tutto deducibile dal messaggio: un solo giro, poi conferma.",
+      "descrizione": "Tutto deducibile dal messaggio: un solo giro, e la riga è scritta.",
       "messaggio": "cena al ristorante da Nino, 30 euro",
       "interpretazione": {
         "data": "",
@@ -24,12 +24,8 @@
         "descrizione": "Cena al ristorante da Nino"
       },
       "valuta_interpretazione": true,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",
@@ -53,13 +49,11 @@
       "valuta_interpretazione": false,
       "risposte": [
         "3",
-        "5",
-        "sì"
+        "5"
       ],
       "stati_attesi": [
         "chiedi_categoria",
-        "chiedi_sottocategoria",
-        "chiedi_conferma"
+        "chiedi_sottocategoria"
       ],
       "esito": "scritta",
       "riga_attesa": {
@@ -82,12 +76,8 @@
         "descrizione": "Benzina"
       },
       "valuta_interpretazione": true,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",
@@ -109,12 +99,8 @@
         "descrizione": "Spesa al supermercato"
       },
       "valuta_interpretazione": true,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",
@@ -136,12 +122,8 @@
         "descrizione": "Stipendio"
       },
       "valuta_interpretazione": true,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",
@@ -163,12 +145,8 @@
         "descrizione": "Dividendi accreditati"
       },
       "valuta_interpretazione": true,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",
@@ -190,12 +168,8 @@
         "descrizione": "Versamento PAC"
       },
       "valuta_interpretazione": true,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",
@@ -217,12 +191,8 @@
         "descrizione": "Bollo auto"
       },
       "valuta_interpretazione": true,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "12/09/{ANNO}",
@@ -244,12 +214,8 @@
         "descrizione": "Rata mutuo"
       },
       "valuta_interpretazione": true,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",
@@ -272,12 +238,10 @@
       },
       "valuta_interpretazione": true,
       "risposte": [
-        "1,20",
-        "sì"
+        "1,20"
       ],
       "stati_attesi": [
-        "chiedi_importo",
-        "chiedi_conferma"
+        "chiedi_importo"
       ],
       "esito": "scritta",
       "riga_attesa": {
@@ -301,12 +265,10 @@
       },
       "valuta_interpretazione": false,
       "risposte": [
-        "12/09/{ANNO}",
-        "sì"
+        "12/09/{ANNO}"
       ],
       "stati_attesi": [
-        "chiedi_data",
-        "chiedi_conferma"
+        "chiedi_data"
       ],
       "esito": "scritta",
       "riga_attesa": {
@@ -330,12 +292,10 @@
       },
       "valuta_interpretazione": false,
       "risposte": [
-        "10/09/{ANNO}",
-        "sì"
+        "10/09/{ANNO}"
       ],
       "stati_attesi": [
-        "chiedi_data",
-        "chiedi_conferma"
+        "chiedi_data"
       ],
       "esito": "scritta",
       "riga_attesa": {
@@ -359,12 +319,10 @@
       },
       "valuta_interpretazione": false,
       "risposte": [
-        "30",
-        "sì"
+        "30"
       ],
       "stati_attesi": [
-        "chiedi_importo",
-        "chiedi_conferma"
+        "chiedi_importo"
       ],
       "esito": "scritta",
       "riga_attesa": {
@@ -376,53 +334,20 @@
       }
     },
     {
-      "id": "conferma-negata-e-corretta",
-      "descrizione": "L'utente rifiuta il riepilogo: si riparte dalla categoria e la vecchia sottocategoria va dimenticata.",
-      "messaggio": "cena 25",
-      "interpretazione": {
-        "data": "",
-        "categoria": "Supermercato",
-        "sottocategoria": "",
-        "importo": "25.00",
-        "descrizione": "Cena"
-      },
-      "valuta_interpretazione": false,
-      "risposte": [
-        "no",
-        "3",
-        "5",
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma",
-        "chiedi_categoria",
-        "chiedi_sottocategoria",
-        "chiedi_conferma"
-      ],
-      "esito": "scritta",
-      "riga_attesa": {
-        "data": "OGGI",
-        "tipo": "Uscita",
-        "categoria": "Cibo fuori / bevute",
-        "sottocategoria": "Ristorante",
-        "importo": 25.0
-      }
-    },
-    {
-      "id": "mai-confermata",
-      "descrizione": "Senza un sì esplicito non si scrive niente: e' il gating della conferma.",
+      "id": "mai-completata",
+      "descrizione": "Manca la categoria e l'utente non risponde: senza tutti i campi non si scrive niente.",
       "messaggio": "spesa 40",
       "interpretazione": {
         "data": "",
-        "categoria": "Supermercato",
+        "categoria": "",
         "sottocategoria": "",
         "importo": "40.00",
         "descrizione": "Spesa"
       },
-      "valuta_interpretazione": true,
+      "valuta_interpretazione": false,
       "risposte": [],
       "stati_attesi": [
-        "chiedi_conferma"
+        "chiedi_categoria"
       ],
       "esito": "non_scritta",
       "riga_attesa": null
@@ -439,12 +364,8 @@
         "descrizione": "Spesa"
       },
       "valuta_interpretazione": false,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",
@@ -452,89 +373,6 @@
         "categoria": "Supermercato",
         "sottocategoria": "",
         "importo": 85.0
-      }
-    },
-    {
-      "id": "conferma-con-ok",
-      "descrizione": "La conferma non e' una parola sola: 'ok' vale quanto 'si'.",
-      "messaggio": "spesa 20",
-      "interpretazione": {
-        "data": "",
-        "categoria": "Supermercato",
-        "sottocategoria": "",
-        "importo": "20.00",
-        "descrizione": "Spesa"
-      },
-      "valuta_interpretazione": false,
-      "risposte": [
-        "ok"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
-      "esito": "scritta",
-      "riga_attesa": {
-        "data": "OGGI",
-        "tipo": "Uscita",
-        "categoria": "Supermercato",
-        "sottocategoria": "",
-        "importo": 20.0
-      }
-    },
-    {
-      "id": "conferma-accentata",
-      "descrizione": "'Sì' con l'accento e la maiuscola: l'utente scrive in italiano.",
-      "messaggio": "benzina 60",
-      "interpretazione": {
-        "data": "",
-        "categoria": "Auto / Moto",
-        "sottocategoria": "Benzina",
-        "importo": "60.00",
-        "descrizione": "Benzina"
-      },
-      "valuta_interpretazione": false,
-      "risposte": [
-        "Sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
-      "esito": "scritta",
-      "riga_attesa": {
-        "data": "OGGI",
-        "tipo": "Uscita",
-        "categoria": "Auto / Moto",
-        "sottocategoria": "Benzina",
-        "importo": 60.0
-      }
-    },
-    {
-      "id": "conferma-non-capita",
-      "descrizione": "Una risposta che non e' ne' si' ne' no rimostra il riepilogo, non scrive.",
-      "messaggio": "spesa 15",
-      "interpretazione": {
-        "data": "",
-        "categoria": "Supermercato",
-        "sottocategoria": "",
-        "importo": "15.00",
-        "descrizione": "Spesa"
-      },
-      "valuta_interpretazione": false,
-      "risposte": [
-        "boh",
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma",
-        "chiedi_conferma"
-      ],
-      "esito": "scritta",
-      "riga_attesa": {
-        "data": "OGGI",
-        "tipo": "Uscita",
-        "categoria": "Supermercato",
-        "sottocategoria": "",
-        "importo": 15.0
       }
     },
     {
@@ -549,12 +387,8 @@
         "descrizione": "Pranzo al bar"
       },
       "valuta_interpretazione": false,
-      "risposte": [
-        "sì"
-      ],
-      "stati_attesi": [
-        "chiedi_conferma"
-      ],
+      "risposte": [],
+      "stati_attesi": [],
       "esito": "scritta",
       "riga_attesa": {
         "data": "OGGI",

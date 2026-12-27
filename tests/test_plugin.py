@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Il plugin: manifest, registrazioni, e i vincoli che deve imporre davvero.
 
-Nessuna rete e nessuna riga sul foglio: si arriva al massimo fino a "chiedi_",
-dove lo script si ferma da solo ad aspettare una risposta.
+Nessuna rete e nessuna riga sul foglio: un turno con tutti i campi arriva fino
+alla scrittura, quindi le due funzioni che parlano con Google sono sostituite per
+ogni test.
 """
 import importlib.util
 import json
@@ -10,6 +11,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from percorsi import REPO, PLUGIN_YAML  # noqa: E402
@@ -71,6 +73,13 @@ class CtxFinto:
 class ConPlugin(unittest.TestCase):
 
     def setUp(self):
+        self.scritte = []
+        for nome, finta in (
+                ("get_access_token", lambda: "token-finto"),
+                ("append_row", lambda *riga: self.scritte.append(riga) or "X!A1:G1")):
+            p = mock.patch.object(plugin.budget_sheets, nome, side_effect=finta)
+            p.start()
+            self.addCleanup(p.stop)
         self.ctx = CtxFinto()
         plugin.register(self.ctx)
         self.azzera()
@@ -222,11 +231,12 @@ class TestInstradamento(ConPlugin):
 
     def test_una_continuazione_non_perde_i_campi(self):
         """Tre turni, e nessuno di loro ripassa quello che si e' detto prima:
-        importo e descrizione del primo turno devono ricomparire nel riepilogo."""
+        importo e descrizione del primo turno devono arrivare sul foglio."""
         self.chiama(importo="30", descrizione="Trattoria da Nino")
         self.chiama(risposta="3")                      # Cibo fuori / bevute
         esito = self.chiama(risposta="1")
-        self.assertEqual(esito["stato"], "chiedi_conferma")
+        self.assertEqual(esito["stato"], "scritto")
+        self.assertEqual(len(self.scritte), 1)
         self.assertIn("Trattoria da Nino", esito["messaggio"])
         self.assertIn("30.00", esito["messaggio"])
 
@@ -271,8 +281,9 @@ class TestHandler(ConPlugin):
         velenosa = 'Bar "da $PIPPO" `whoami` \\ 100%'
         esito = self.chiama(importo="30", descrizione=velenosa,
                             categoria="Sport", sottocategoria="Palestra")
-        self.assertEqual(esito["stato"], "chiedi_conferma")
+        self.assertEqual(esito["stato"], "scritto")
         self.assertIn(velenosa, esito["messaggio"])
+        self.assertIn(velenosa, self.scritte[0])
 
 
 # ─────────────────────────────────────────────

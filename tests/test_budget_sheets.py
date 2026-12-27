@@ -33,7 +33,7 @@ import budget_sheets as bs  # noqa: E402
 
 OGGI = datetime.now().strftime("%d/%m/%Y")
 CHIAVI = {"stato", "messaggio", "data", "importo", "categoria", "sottocategoria",
-          "tipo", "descrizione", "note", "conferma", "opzioni", "intervallo"}
+          "tipo", "descrizione", "note", "opzioni", "intervallo"}
 
 
 def orologio_fisso(momento):
@@ -557,9 +557,9 @@ class TestBozza(ConBozza):
                          f"la bozza finirebbe nel worktree git: {predefinita}")
 
     def test_giro_completo_salva_e_rilegge(self):
-        self.scrivi_bozza("chiedi_conferma", {"importo": 30.0, "categoria": "Supermercato"})
+        self.scrivi_bozza("chiedi_riprova", {"importo": 30.0, "categoria": "Supermercato"})
         b = bs.carica_bozza()
-        self.assertEqual(b["stato"], "chiedi_conferma")
+        self.assertEqual(b["stato"], "chiedi_riprova")
         self.assertEqual(b["campi"]["importo"], 30.0)
         self.assertEqual(b["campi"]["categoria"], "Supermercato")
 
@@ -589,7 +589,7 @@ class TestBozza(ConBozza):
         self.assertEqual(residui, [])
 
     def test_scrittura_fallita_lascia_intatta_la_bozza_di_prima(self):
-        self.scrivi_bozza("chiedi_conferma", {"importo": 30.0})
+        self.scrivi_bozza("chiedi_categoria", {"importo": 30.0})
         with mock.patch("os.replace", side_effect=OSError("disco pieno")):
             with self.assertRaises(OSError):
                 bs.salva_bozza("chiedi_importo", bs.campi_vuoti())
@@ -628,15 +628,6 @@ class TestUnisci(unittest.TestCase):
             with self.subTest(ridetta=ridetta):
                 self.assertEqual(bs.unisci(campi, {"categoria": ridetta})["sottocategoria"],
                                  "Ristorante")
-
-    def test_ogni_modifica_invalida_la_conferma(self):
-        campi = dict(bs.campi_vuoti(), conferma="Si", importo=30.0)
-        self.assertEqual(bs.unisci(campi, {"importo": "40"})["conferma"], "",
-                         "correggere un campo non deve far partire la scrittura")
-
-    def test_la_conferma_da_sola_non_si_invalida(self):
-        campi = dict(bs.campi_vuoti(), importo=30.0)
-        self.assertEqual(bs.unisci(campi, {"conferma": "Si"})["conferma"], "Si")
 
     def test_chiavi_sconosciute_ignorate(self):
         self.assertNotIn("tipo", bs.unisci(bs.campi_vuoti(), {"tipo": "Uscita"}))
@@ -685,7 +676,7 @@ class TestNormalizza(unittest.TestCase):
     def test_categoria_per_id_diventa_il_nome(self):
         campi, stato, _ = bs.normalizza(self.campi(importo="30", categoria="2"))
         self.assertEqual(campi["categoria"], "Supermercato")
-        self.assertEqual(stato, "chiedi_conferma")
+        self.assertIsNone(stato)
 
     def test_sottocategoria_mancante(self):
         _, stato, _ = bs.normalizza(self.campi(importo="30", categoria="Cibo fuori / bevute"))
@@ -697,18 +688,14 @@ class TestNormalizza(unittest.TestCase):
             with self.subTest(passata=passata):
                 campi, stato, _ = bs.normalizza(
                     self.campi(importo="30", categoria="Supermercato", sottocategoria=passata))
-                self.assertEqual(stato, "chiedi_conferma")
+                self.assertIsNone(stato)
                 self.assertEqual(campi["sottocategoria"], "")
 
-    def test_conferma_si_completa(self):
+    def test_con_tutti_i_campi_e_completa(self):
         campi, stato, _ = bs.normalizza(
-            self.campi(importo="30", categoria="Supermercato", conferma="Si"))
+            self.campi(importo="30", categoria="Supermercato"))
         self.assertIsNone(stato)
         self.assertEqual(campi["importo"], 30.0)
-
-    def test_senza_conferma_chiede_conferma(self):
-        _, stato, _ = bs.normalizza(self.campi(importo="30", categoria="Supermercato"))
-        self.assertEqual(stato, "chiedi_conferma")
 
     def test_ordine_data_importo_categoria_sottocategoria(self):
         campi = self.campi(data="nonvalida", importo="boh", categoria="Pizza")
@@ -801,28 +788,28 @@ class TestAnnoUnico(unittest.TestCase):
         self.assertTrue(bs.validate_data("29/02/2024"))
 
 
-class TestInterpretaConferma(unittest.TestCase):
+class TestInterpretaSiNo(unittest.TestCase):
 
     def test_si_in_tutte_le_forme(self):
         for t in ("sì", "Sì", "SI", "si ", "s", "ok", "OK", "va bene", "confermo", "Perfetto"):
             with self.subTest(t=t):
-                self.assertEqual(bs.interpreta_conferma(t), "Si")
+                self.assertEqual(bs.interpreta_si_no(t), "Si")
 
     def test_no_in_tutte_le_forme(self):
         for t in ("no", "No", "NO", "n", "annulla", "sbagliato", "lascia perdere"):
             with self.subTest(t=t):
-                self.assertEqual(bs.interpreta_conferma(t), "No")
+                self.assertEqual(bs.interpreta_si_no(t), "No")
 
     def test_non_capito(self):
         for t in ("boh", "forse", "", "magari"):
             with self.subTest(t=t):
-                self.assertEqual(bs.interpreta_conferma(t), "")
+                self.assertEqual(bs.interpreta_si_no(t), "")
 
-    def test_numeri_non_sono_conferme(self):
+    def test_numeri_non_sono_ne_si_ne_no(self):
         # Sarebbero ambigui contro un numero di categoria.
         for t in ("1", "2"):
             with self.subTest(t=t):
-                self.assertEqual(bs.interpreta_conferma(t), "")
+                self.assertEqual(bs.interpreta_si_no(t), "")
 
 
 class TestRisolviRisposta(unittest.TestCase):
@@ -838,9 +825,8 @@ class TestRisolviRisposta(unittest.TestCase):
             with self.subTest(stato=stato):
                 self.assertEqual(bs.risolvi_risposta(stato, testo), atteso)
 
-    def test_conferma_interpretata(self):
-        self.assertEqual(bs.risolvi_risposta("chiedi_conferma", "sì"), {"conferma": "Si"})
-        self.assertEqual(bs.risolvi_risposta("chiedi_conferma", "no"), {"conferma": "No"})
+    def test_riprova_non_riempie_nessun_campo(self):
+        self.assertEqual(bs.risolvi_risposta("chiedi_riprova", "sì"), {})
 
 
 # ─────────────────────────────────────────────
@@ -874,18 +860,23 @@ class TestMessaggi(unittest.TestCase):
         self.assertIn("\n5. Ristorante", m)
 
     def test_riepilogo_completo_dentro_il_messaggio(self):
-        m = self.messaggio("chiedi_conferma", {
+        m = self.messaggio("scritto", {
             "importo": 30.0, "data": "01/09/2026", "categoria": "Cibo fuori / bevute",
             "sottocategoria": "Ristorante", "descrizione": "Trattoria da Nino"}, tipo="Uscita")
-        atteso = ("Importo:        30.00 €\n"
+        atteso = ("Registrato.\n\n"
+                  "Importo:        30.00 €\n"
                   "Data:           01/09/2026\n"
                   "Tipo:           Uscita\n"
                   "Categoria:      Cibo fuori / bevute\n"
                   "Sottocategoria: Ristorante\n"
                   "Descrizione:    Trattoria da Nino\n"
-                  "Note:           —\n\n"
-                  "Confermi?")
+                  "Note:           —")
         self.assertEqual(m, atteso)
+        self.assertIn(atteso.removeprefix("Registrato.\n\n"),
+                      self.messaggio("chiedi_riprova", {
+                          "importo": 30.0, "data": "01/09/2026",
+                          "categoria": "Cibo fuori / bevute", "sottocategoria": "Ristorante",
+                          "descrizione": "Trattoria da Nino"}, tipo="Uscita"))
 
     def test_valore_rifiutato_citato(self):
         self.assertIn("«30 €»", self.messaggio("chiedi_importo", rifiutato="30 €"))
@@ -950,19 +941,21 @@ class TestCli(ConBozza):
         self.esegui("append", "--nuova", "--importo", "30", "--categoria", "3",
                     "--descrizione", "Trattoria da Nino")
         payload, code, _ = self.esegui("append", "--risposta", "5")
-        self.assertEqual(payload["stato"], "chiedi_conferma")
+        self.assertEqual(payload["stato"], "scritto")
         self.assertEqual(payload["importo"], 30.0)
         self.assertEqual(payload["categoria"], "Cibo fuori / bevute")
         self.assertEqual(payload["sottocategoria"], "Ristorante")
         self.assertEqual(payload["descrizione"], "Trattoria da Nino")
         self.assertEqual(payload["tipo"], "Uscita")
 
-    def test_scrittura_dopo_conferma(self):
+    def test_la_sottocategoria_chiude_e_scrive(self):
+        """Nessuna conferma: l'ultima risposta che mancava fa partire la scrittura."""
         data = f"01/09/{bs.ANNO_BUDGET}"
         self.esegui("append", "--nuova", "--data", data, "--importo", "30",
-                    "--categoria", "Cibo fuori / bevute", "--sottocategoria", "Ristorante",
+                    "--categoria", "Cibo fuori / bevute",
                     "--descrizione", "Trattoria da Nino")
-        payload, code, _ = self.esegui("append", "--risposta", "sì")
+        self.assertEqual(self.scritte, [], "manca ancora la sottocategoria")
+        payload, code, _ = self.esegui("append", "--risposta", "5")
         self.assertEqual(code, 0)
         self.assertEqual(payload["stato"], "scritto")
         self.assertEqual(payload["intervallo"], "Transazioni 2026!A42:G42")
@@ -990,7 +983,7 @@ class TestCli(ConBozza):
         self.assertIn(str(bs.ANNO_BUDGET), payload["messaggio"])
 
         payload, code, _ = self.esegui("append", "--risposta", f"10/09/{bs.ANNO_BUDGET}")
-        self.assertEqual(payload["stato"], "chiedi_conferma")
+        self.assertEqual(payload["stato"], "scritto")
         self.assertEqual(payload["data"], f"10/09/{bs.ANNO_BUDGET}")
         self.assertEqual(payload["importo"], 30.0, "il resto della bozza e' sopravvissuto")
         self.assertEqual(payload["categoria"], "Supermercato")
@@ -1001,11 +994,37 @@ class TestCli(ConBozza):
         self.esegui("append", "--nuova", "--importo", "30", "--descrizione", "Trattoria da Nino")
         self.esegui("append", "--risposta", "3")
         self.esegui("append", "--risposta", "5")
-        self.esegui("append", "--risposta", "sì")
         self.assertEqual(self.scritte[0]["descrizione"], "Trattoria da Nino")
 
-    def test_senza_conferma_non_scrive(self):
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
+    def test_la_categoria_senza_sottocategorie_chiude_e_scrive(self):
+        self.esegui("append", "--nuova", "--importo", "30")
+        payload, code, _ = self.esegui("append", "--risposta", "2")
+        self.assertEqual((payload["stato"], code), ("scritto", 0))
+        self.assertEqual(self.scritte[0]["categoria"], "Supermercato")
+        self.assertEqual(len(self.scritte), 1)
+
+    def test_tutto_nel_primo_messaggio_scrive_subito(self):
+        payload, code, _ = self.esegui("append", "--nuova", "--importo", "30",
+                                       "--categoria", "Supermercato")
+        self.assertEqual((payload["stato"], code), ("scritto", 0))
+        self.assertEqual(len(self.scritte), 1)
+
+    def test_con_un_campo_mancante_non_scrive(self):
+        for argv in (["--categoria", "Supermercato"], ["--importo", "30"],
+                     ["--importo", "30", "--categoria", "Cibo fuori / bevute"]):
+            with self.subTest(argv=argv):
+                payload, _, _ = self.esegui("append", "--nuova", *argv)
+                self.assertTrue(payload["stato"].startswith("chiedi_"))
+                self.assertEqual(self.scritte, [])
+
+    def test_una_bozza_ferma_sulla_vecchia_conferma_non_viene_scritta(self):
+        """Al deploy puo' esserci una bozza della versione 1 in attesa di un si':
+        ha tutti i campi, e un «no» la farebbe scrivere."""
+        with mock.patch.object(bs, "BOZZA_VERSIONE", 1):
+            self.scrivi_bozza("chiedi_conferma", {"data": OGGI, "importo": 30.0,
+                                                  "categoria": "Supermercato"})
+        payload, _, _ = self.esegui("append", "--risposta", "no")
+        self.assertEqual(payload["stato"], "bozza_assente")
         self.assertEqual(self.scritte, [])
 
     def test_nuova_scarta_la_bozza_precedente(self):
@@ -1015,41 +1034,24 @@ class TestCli(ConBozza):
         self.assertEqual(payload["importo"], 85.0)
 
     def test_senza_nuova_i_campi_si_fondono(self):
-        """Nel dubbio si fonde e si richiede conferma, mai si scarta: una fusione
-        sbagliata l'utente la vede nel riepilogo e la rifiuta in un turno."""
-        self.esegui("append", "--nuova", "--importo", "50", "--categoria", "Auto / Moto",
-                    "--sottocategoria", "Benzina")
+        """Nel dubbio si fonde, mai si scarta."""
+        self.esegui("append", "--nuova", "--importo", "50", "--categoria", "Auto / Moto")
         payload, _, _ = self.esegui("append", "--importo", "85")
-        self.assertEqual(payload["stato"], "chiedi_conferma")
+        self.assertEqual(payload["stato"], "chiedi_sottocategoria")
         self.assertEqual(payload["importo"], 85.0)
         self.assertEqual(payload["categoria"], "Auto / Moto")
-        self.assertEqual(self.scritte, [], "niente arriva sul foglio senza conferma")
+        self.assertEqual(self.scritte, [])
 
     def test_dopo_la_scrittura_si_riparte_puliti(self):
         """La bozza cancellata e' quello che impedisce alla transazione appena
         registrata di contaminare la successiva."""
         self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
-        self.esegui("append", "--risposta", "sì")
         payload, _, _ = self.esegui("append", "--importo", "40")
         self.assertEqual(payload["categoria"], "", "la categoria di prima non deve sopravvivere")
         self.assertEqual(payload["stato"], "chiedi_categoria")
 
-    def test_no_al_riepilogo_tiene_data_e_importo(self):
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
-        payload, _, _ = self.esegui("append", "--risposta", "no")
-        self.assertEqual(payload["stato"], "chiedi_categoria")
-        self.assertEqual(payload["importo"], 30.0)
-        self.assertEqual(payload["categoria"], "")
-
-    def test_conferma_non_capita_rimostra_il_riepilogo(self):
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
-        payload, _, _ = self.esegui("append", "--risposta", "boh")
-        self.assertEqual(payload["stato"], "chiedi_conferma")
-        self.assertIn("Non ho capito", payload["messaggio"])
-        self.assertEqual(self.scritte, [])
-
     def test_annulla(self):
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
+        self.esegui("append", "--nuova", "--importo", "30")
         payload, code, _ = self.esegui("append", "--annulla")
         self.assertEqual(payload["stato"], "annullata")
         self.assertEqual(code, 3)
@@ -1076,42 +1078,69 @@ class TestCli(ConBozza):
             bs.salva_bozza(b["stato"], b["campi"], ora=time.time() - quasi)
             payload, _, _ = self.esegui("append", "--risposta", risposta)
             self.assertNotEqual(payload["stato"], "bozza_scaduta")
-        self.assertEqual(payload["stato"], "chiedi_conferma")
+        self.assertEqual(payload["stato"], "scritto")
 
-    def test_errore_di_scrittura_conserva_la_bozza(self):
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
-        with mock.patch.object(bs, "append_row", side_effect=RuntimeError("HTTP 500")):
-            with mock.patch.object(sys, "argv",
-                                   ["budget_sheets.py", "append", "--risposta", "sì"]), \
-                 mock.patch.object(bs, "get_access_token", return_value="t"):
-                out, err = io.StringIO(), io.StringIO()
-                with self.assertRaises(SystemExit) as cm:
-                    with redirect_stdout(out), redirect_stderr(err):
-                        bs.main()
-        self.assertEqual(cm.exception.code, 2)
-        self.assertEqual(json.loads(out.getvalue())["stato"], "errore_scrittura")
-        self.assertIn("HTTP 500", err.getvalue())
-        self.assertIsInstance(bs.carica_bozza(), dict,
-                              "la bozza serve per riprovare con una parola sola")
-
-    def test_errore_di_autenticazione_conserva_la_bozza(self):
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
-        with mock.patch.object(sys, "argv", ["budget_sheets.py", "append", "--risposta", "sì"]), \
-             mock.patch.object(bs, "get_access_token", side_effect=RuntimeError("token morto")):
-            out, err = io.StringIO(), io.StringIO()
+    def fallisci(self, *argv, **guasti):
+        """Un turno in cui Google non risponde. Ritorna (payload, exit, stderr)."""
+        finte = {"get_access_token": mock.Mock(return_value="t"),
+                 "append_row": mock.Mock(side_effect=RuntimeError("HTTP 500")), **guasti}
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.multiple(bs, **finte), \
+             mock.patch.object(sys, "argv", ["budget_sheets.py", "append", *argv]):
             with self.assertRaises(SystemExit) as cm:
                 with redirect_stdout(out), redirect_stderr(err):
                     bs.main()
-        self.assertEqual(cm.exception.code, 1)
-        self.assertEqual(json.loads(out.getvalue())["stato"], "errore_auth")
-        self.assertIsInstance(bs.carica_bozza(), dict)
+        return json.loads(out.getvalue()), cm.exception.code, err.getvalue()
+
+    COMPLETA = ("--nuova", "--importo", "30", "--categoria", "Supermercato")
+
+    def test_gli_errori_di_google_conservano_la_bozza(self):
+        """Serve per riprovare con una parola sola, invece di ridettare tutto."""
+        morto = mock.Mock(side_effect=RuntimeError("token morto"))
+        for stato, exit_atteso, dettaglio, guasti in (
+                ("errore_scrittura", 2, "HTTP 500", {}),
+                ("errore_auth", 1, "token morto", {"get_access_token": morto})):
+            with self.subTest(stato=stato):
+                payload, code, err = self.fallisci(*self.COMPLETA, **guasti)
+                self.assertEqual((payload["stato"], code), (stato, exit_atteso))
+                self.assertIn(dettaglio, err)
+                b = bs.carica_bozza()
+                self.assertEqual(b["stato"], "chiedi_riprova")
+                self.assertEqual(b["campi"]["importo"], 30.0, "il resto non si perde")
+
+    def test_dopo_un_errore_il_si_riprova(self):
+        self.fallisci(*self.COMPLETA)
+        payload, code, _ = self.esegui("append", "--risposta", "sì")
+        self.assertEqual((payload["stato"], code), ("scritto", 0))
+        self.assertEqual(len(self.scritte), 1)
+        self.assertFalse(os.path.exists(self.bozza))
+
+    def test_dopo_un_errore_il_no_lascia_perdere(self):
+        self.fallisci(*self.COMPLETA)
+        payload, _, _ = self.esegui("append", "--risposta", "no")
+        self.assertEqual(payload["stato"], "annullata")
+        self.assertEqual(self.scritte, [])
+        self.assertFalse(os.path.exists(self.bozza))
+
+    def test_dopo_un_errore_la_scrittura_non_riparte_da_sola(self):
+        """La bozza ha gia' tutti i campi: senza un cancello qualunque messaggio
+        la scriverebbe. Vale anche per un si' che arriva insieme a un campo
+        cambiato, perche' quella riga l'utente non l'ha ancora vista."""
+        for argv in (["--risposta", "boh"], ["--importo", "85"],
+                     ["--risposta", "sì", "--importo", "85"]):
+            with self.subTest(argv=argv):
+                self.fallisci(*self.COMPLETA)
+                payload, code, _ = self.esegui("append", *argv)
+                self.assertEqual((payload["stato"], code), ("chiedi_riprova", 3))
+                self.assertEqual(self.scritte, [])
+                self.assertEqual("Non ho capito" in payload["messaggio"], "boh" in argv)
+                self.assertIn("Supermercato", payload["messaggio"])
 
     def test_una_scrittura_in_corso_non_ne_fa_partire_una_seconda(self):
         """Un doppione su un foglio di spese non lo nota nessuno, quindi il turno
         che trova il marcatore si ferma invece di rimandare la stessa riga."""
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
-        b = bs.carica_bozza()
-        bs.salva_bozza("scrittura_in_corso", b["campi"])
+        self.scrivi_bozza("scrittura_in_corso", {"data": OGGI, "importo": 30.0,
+                                                 "categoria": "Supermercato"})
         payload, code, _ = self.esegui("append", "--risposta", "sì")
         self.assertEqual(payload["stato"], "scrittura_in_corso")
         self.assertEqual(code, 3)
@@ -1121,34 +1150,18 @@ class TestCli(ConBozza):
         """Il marcatore deve essere gia' su disco quando parte la chiamata a
         Google, o la finestra del doppione resta aperta."""
         visto = []
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
 
         def spia(*a, **kw):
             visto.append(bs.carica_bozza()["stato"])
             return "Transazioni 2026!A42:G42"
 
         with mock.patch.object(bs, "append_row", side_effect=spia):
-            with mock.patch.object(sys, "argv", ["budget_sheets.py", "append", "--risposta", "sì"]), \
+            with mock.patch.object(sys, "argv", ["budget_sheets.py", "append", *self.COMPLETA]), \
                  mock.patch.object(bs, "get_access_token", return_value="t"):
                 with self.assertRaises(SystemExit):
                     with redirect_stdout(io.StringIO()):
                         bs.main()
         self.assertEqual(visto, ["scrittura_in_corso"])
-
-    def test_scrittura_fallita_riporta_alla_conferma_senza_il_si(self):
-        """Altrimenti il turno dopo riscriverebbe da solo, senza che nessuno
-        abbia riconfermato."""
-        self.esegui("append", "--nuova", "--importo", "30", "--categoria", "Supermercato")
-        with mock.patch.object(bs, "append_row", side_effect=RuntimeError("HTTP 500")):
-            with mock.patch.object(sys, "argv", ["budget_sheets.py", "append", "--risposta", "sì"]), \
-                 mock.patch.object(bs, "get_access_token", return_value="t"):
-                with self.assertRaises(SystemExit):
-                    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                        bs.main()
-        b = bs.carica_bozza()
-        self.assertEqual(b["stato"], "chiedi_conferma")
-        self.assertEqual(b["campi"]["conferma"], "")
-        self.assertEqual(b["campi"]["importo"], 30.0, "il resto non si perde")
 
     def test_errore_tassonomia_non_blocca_la_bozza(self):
         """Non e' una domanda: salvarlo come stato lascerebbe la bozza in un punto
@@ -1212,16 +1225,16 @@ class TestCli(ConBozza):
             env={**os.environ, "BUDGET_BOZZA_FILE": self.bozza})
         self.assertEqual(r.returncode, 64)
 
-    def test_subprocess_reale_non_scrive_senza_conferma(self):
-        """L'unico test che lancia lo script davvero: senza conferma non deve
-        arrivare a chiedere un token, quindi non puo' toccare Google."""
+    def test_subprocess_reale_si_ferma_alla_domanda(self):
+        """Lo script davvero, senza mock: la categoria manca apposta, o il turno
+        arriverebbe a chiedere un token a Google."""
         r = subprocess.run(
             [sys.executable, SCRIPT,
-             "append", "--nuova", "--importo", "30", "--categoria", "Supermercato"],
+             "append", "--nuova", "--importo", "30"],
             capture_output=True, text=True,
             env={**os.environ, "BUDGET_BOZZA_FILE": self.bozza})
         self.assertEqual(r.returncode, 3)
-        self.assertEqual(json.loads(r.stdout)["stato"], "chiedi_conferma")
+        self.assertEqual(json.loads(r.stdout)["stato"], "chiedi_categoria")
 
 
 # ─────────────────────────────────────────────
@@ -1280,8 +1293,8 @@ class TestGuardiaAnno(ConBozza):
 
     def test_non_si_registra_niente(self):
         """Il criterio vero: non che risponda male, ma che non scriva."""
-        self.scrivi_bozza("chiedi_conferma", {"data": "01/09/2026", "importo": 30.0,
-                                              "categoria": "Supermercato"})
+        self.scrivi_bozza("chiedi_riprova", {"data": "01/09/2026", "importo": 30.0,
+                                             "categoria": "Supermercato"})
         with open(self.bozza, "rb") as f:
             prima = f.read()
 
@@ -1351,8 +1364,8 @@ class TestGuardiaConfigurazione(ConBozza):
             return bs.esegui(**kwargs), scritte
 
     def test_non_si_registra_niente(self):
-        self.scrivi_bozza("chiedi_conferma", {"data": OGGI, "importo": 30.0,
-                                              "categoria": "Supermercato"})
+        self.scrivi_bozza("chiedi_riprova", {"data": OGGI, "importo": 30.0,
+                                             "categoria": "Supermercato"})
         with open(self.bozza, "rb") as f:
             prima = f.read()
 

@@ -4,7 +4,7 @@
 > fatto così, e dove mettere le mani per cambiarlo. Descrive il codice com'è oggi, non
 > come dovrebbe essere. Quando il codice cambia, cambia anche questo file.
 
-**Versione plugin:** 1.0.0 · **Ultimo allineamento:** 2026-09-22 · **Commit:** `ff8c3ad`
+**Versione plugin:** 1.0.0 · **Ultimo allineamento:** 2026-12-27 · [SPEC-08](specs/08-niente-conferma.md)
 
 ---
 
@@ -35,8 +35,8 @@
 `budget-familiare` è un plugin per [Hermes Agent](https://hermes-agent.nousresearch.com)
 che registra spese ed entrate della famiglia su un foglio Google Sheets. L'utente scrive
 in linguaggio naturale («benzina 50», «cena fuori ieri 30», «8,5») e il sistema conduce un
-dialogo a domande chiuse fino a raccogliere tutti i campi obbligatori, mostra un riepilogo,
-chiede conferma e solo allora scrive una riga sul foglio.
+dialogo a domande chiuse fino a raccogliere tutti i campi obbligatori. Appena ci sono tutti
+scrive una riga sul foglio, senza chiedere conferma, e mostra cosa ha registrato.
 
 ### Il problema che risolve
 
@@ -88,9 +88,9 @@ nel payload ma viene rimosso dal ritorno dell'handler ([`tools.py:50-53`](tools.
 e per questo esiste un test che verifica che **nessun nome di categoria compaia nel prompt**
 ([`tests/test_schemas.py:82`](tests/test_schemas.py#L82)).
 
-**b. I messaggi sono battute complete, non frammenti.** «Confermi?» da solo non è una frase
+**b. I messaggi sono battute complete, non frammenti.** «Riprovo?» da solo non è una frase
 che si possa ripetere, e chi la riceve fa la cosa ragionevole: la riscrive. Ogni messaggio
-composto da [`componi_messaggio()`](budget_sheets.py#L821) è autosufficiente — elenco
+composto da [`componi_messaggio()`](budget_sheets.py#L813) è autosufficiente — elenco
 numerato e riepilogo già dentro — così chi lo riceve ha **esattamente una cosa da stampare**,
 e stamparla è la strada facile.
 
@@ -128,7 +128,7 @@ budget-familiare/                 ← la radice del repo È la radice del plugin
     ├── test_plugin.py         le cinque superfici
     ├── test_schemas.py        cosa il modello NON deve sapere
     ├── test_setup_google.py   il consenso OAuth e la verifica, sotto mock
-    ├── casi_eval.json         20 conversazioni complete, condivise dalle tre eval
+    ├── casi_eval.json         16 conversazioni complete, condivise dalle tre eval
     ├── eval_protocollo.py     rigioca le conversazioni, deterministica
     ├── eval_smemorato.py      eval avversariale: modelli che non ricordano niente
     └── eval_modello.py        opt-in, a pagamento: misura l'interpretazione reale
@@ -257,7 +257,7 @@ I parametri, e cosa insegnano al modello:
 | `risposta` | «testuale, non interpretarlo e non tradurlo: ci pensa il tool a capire a quale campo appartiene» |
 | `importo` | come l'ha scritto l'utente, niente simboli di valuta, **nessun cambio valuta mai** |
 | `data` | solo se indicata; accetta espressioni relative passate così come sono |
-| `categoria` | nome o numero, «tentala se ti sembra ovvia, anche senza azzeccarla»; **non inventarne** |
+| `categoria` | nome o numero, solo se il messaggio la rende evidente: viene registrata senza altre domande. Nel dubbio si omette; **non inventarne** |
 | `sottocategoria` | «come la categoria» |
 | `descrizione` | sintetica; se il messaggio non dice niente, vuota; **non chiederla mai** |
 | `note` | sempre stringa vuota |
@@ -303,16 +303,16 @@ Circa 1170 righe, organizzate in strati. Dal basso verso l'alto:
 
 | Righe | Strato | Responsabilità |
 |---|---|---|
-| 39-162 | **Costanti e configurazione** | percorsi dal profilo, lettura di ambiente e `.env`, id del foglio, anno del budget, posizione e TTL della bozza |
-| 164-232 | **Auth** | OAuth: refresh del token, cache su file con margine di 60 s |
-| 234-261 | **HTTP** | `_api_request` con auto-retry una volta sola sul 401 |
-| 263-427 | **Tassonomia** | parsing di `tassonomia.yaml`, lookup per id/nome, derivazione del tipo |
-| 429-594 | **Validazione** | data (assoluta e relativa), anno del budget, configurazione, importo (formati IT/EN), conferma |
-| 596-678 | **Bozza** | lock, load, save atomico, TTL |
-| 680-791 | **Logica del dialogo** | `unisci`, `normalizza`, `risolvi_risposta` |
-| 793-911 | **Messaggi** | `componi_messaggio` — il testo intero da mostrare |
-| 913-925 | **Sheets** | `append_row` |
-| 927-1174 | **Orchestrazione + CLI** | `esegui`, `_turno`, `main` |
+| 41-166 | **Costanti e configurazione** | percorsi dal profilo, lettura di ambiente e `.env`, id del foglio, anno del budget, posizione e TTL della bozza |
+| 168-236 | **Auth** | OAuth: refresh del token, cache su file con margine di 60 s |
+| 238-265 | **HTTP** | `_api_request` con auto-retry una volta sola sul 401 |
+| 267-431 | **Tassonomia** | parsing di `tassonomia.yaml`, lookup per id/nome, derivazione del tipo |
+| 433-599 | **Validazione** | data (assoluta e relativa), anno del budget, configurazione, importo (formati IT/EN), sì/no |
+| 601-683 | **Bozza** | lock, load, save atomico, TTL |
+| 685-783 | **Logica del dialogo** | `unisci`, `normalizza`, `risolvi_risposta` |
+| 785-905 | **Messaggi** | `componi_messaggio` — il testo intero da mostrare |
+| 907-919 | **Sheets** | `append_row` |
+| 921-1170 | **Orchestrazione + CLI** | `esegui`, `_turno`, `main` |
 
 Le funzioni che contano davvero sono quattro, e sono in §6.
 
@@ -326,7 +326,7 @@ istruzioni leggibili.
 
 **HTTP.** `_api_request` ritenta **una volta sola** sul 401: invalida la cache locale del
 token, ne prende uno nuovo e ripete con `_retry=False`. Non c'è retry su 5xx o su errori di
-rete — un fallimento diventa `errore_scrittura`, che riporta il dialogo alla conferma e
+rete — un fallimento diventa `errore_scrittura`, che mette la bozza in `chiedi_riprova` e
 lascia all'utente la decisione di riprovare.
 
 **Validazione dell'importo.** Riconosce quattro forme: `1.200,00` (IT con migliaia),
@@ -343,7 +343,7 @@ si registra dopo averla fatta; «domani» è quasi sempre un errore di battitura
 **Anno del budget: due guardie, non una.** Il foglio tiene un anno solo, e il vincolo si
 applica in due punti che guardano cose diverse e non vanno confusi.
 
-`_nell_anno()` ([`:449`](budget_sheets.py#L449)) è la regola su **una data**, e vive dentro
+`_nell_anno()` ([`:453`](budget_sheets.py#L453)) è la regola su **una data**, e vive dentro
 `normalizza()` insieme agli altri campi. Sta lì e non dentro `validate_data()` di proposito:
 quella è un predicato di **formato**, e il formato di `10/09/2025` è ineccepibile —
 `validate_data("31/12/1999")` è e resta `True`. Tenerle separate è ciò che permette al
@@ -363,7 +363,8 @@ costante si patcha. Un parametro che la produzione non passa mai servirebbe solo
 due anni diversi alla guardia e al messaggio, che legge `now()` per conto suo; i test che
 provano il confine di mezzanotte spostano l'orologio. Il come e il perché stanno in §13.4.
 
-**Conferma.** `interpreta_conferma()` riconosce ~15 forme di sì e ~7 di no. `"1"` e `"2"`
+**Sì e no.** `interpreta_si_no()` riconosce ~15 forme di sì e ~7 di no, e serve solo a
+`chiedi_riprova`. `"1"` e `"2"`
 sono deliberatamente fuori da entrambi gli insiemi: sarebbero ambigui contro un numero di
 categoria se lo stato andasse alla deriva.
 
@@ -379,7 +380,7 @@ che deve averne uno esplicito.
 
 #### ⚠️ Vincoli di formato
 
-`leggi_tassonomia()` ([`budget_sheets.py:270`](budget_sheets.py#L270)) è un **parser a
+`leggi_tassonomia()` ([`budget_sheets.py:274`](budget_sheets.py#L274)) è un **parser a
 espressioni regolari riga per riga, non PyYAML**, perché sul server non si possono
 installare pacchetti. Di conseguenza l'indentazione è semanticamente carica:
 
@@ -449,7 +450,7 @@ testo mostrato all'utente perché non è lui a scriverlo.
 
 ### Le quattro funzioni che contano
 
-#### `risolvi_risposta(stato, testo)` — [`:773`](budget_sheets.py#L773)
+#### `risolvi_risposta(stato, testo)` — [`:769`](budget_sheets.py#L769)
 
 **Il cuore del sistema.** Lo script sa che domanda ha fatto, quindi sa a quale campo
 appartiene la risposta:
@@ -459,35 +460,34 @@ appartiene la risposta:
  "chiedi_categoria": "categoria", "chiedi_sottocategoria": "sottocategoria"}[stato]
 ```
 
-`"5"` durante `chiedi_sottocategoria` diventa `{"sottocategoria": "5"}`. Durante
-`chiedi_conferma` il testo passa da `interpreta_conferma()`. Per qualsiasi altro stato
-ritorna `{}`.
+`"5"` durante `chiedi_sottocategoria` diventa `{"sottocategoria": "5"}`. Per qualsiasi altro
+stato ritorna `{}`: anche per `chiedi_riprova`, il cui sì/no non riempie un campo e si legge in
+`_turno()`.
 
 Questo è l'instradamento che prima toccava al modello, ed è dove sbagliava.
 
-#### `unisci(campi, nuovi)` — [`:695`](budget_sheets.py#L695)
+#### `unisci(campi, nuovi)` — [`:700`](budget_sheets.py#L700)
 
-Fonde i campi nuovi nella bozza, ignorando i `None`. Tre regole:
+Fonde i campi nuovi nella bozza, ignorando i `None`. Due regole:
 
-1. **Regola d'oro: nel dubbio si fonde e si richiede conferma, mai si scarta.** La conferma
-   è la rete di sicurezza — niente arriva sul foglio senza che l'utente abbia letto la riga
-   intera — quindi una fusione sbagliata è visibile e si annulla in un turno, mentre uno
-   scarto automatico sarebbe silenzioso e distruggerebbe quello che l'utente aveva già detto.
+1. **Regola d'oro: nel dubbio si fonde, mai si scarta.** Una fusione sbagliata si vede, perché
+   il messaggio finale mostra la riga intera; uno scarto automatico sarebbe silenzioso e
+   distruggerebbe quello che l'utente aveva già detto. Senza conferma, però, la si vede a riga
+   già scritta: si corregge sul foglio.
 2. **Cambiare categoria azzera la sottocategoria**: apparteneva alla categoria di prima. Il
    confronto passa da `_stessa_categoria()`, che normalizza — `"3"`, `"supermercato"` e
    `"Supermercato"` sono la stessa cosa, e ridire la categoria in un altro modo non deve far
    decadere una sottocategoria già scelta.
-3. **Qualsiasi modifica invalida una conferma già data.**
 
-#### `normalizza(campi)` — [`:719`](budget_sheets.py#L719)
+#### `normalizza(campi)` — [`:718`](budget_sheets.py#L718)
 
 Valida in **ordine fisso** e ritorna il **primo** problema trovato:
 
 ```
-data → importo → categoria → sottocategoria → tipo → conferma
+data → importo → categoria → sottocategoria → tipo
 ```
 
-Ritorna `(campi, stato, rifiutato)`. `stato` è `None` quando è tutto a posto; `rifiutato` è
+Ritorna `(campi, stato, rifiutato)`. `stato` è `None` quando è tutto a posto, e allora la riga si scrive nello stesso turno; `rifiutato` è
 il valore grezzo che non si è capito, per poterlo citare nel messaggio («Non ho trovato la
 categoria «benzin».»).
 
@@ -507,7 +507,7 @@ Due comportamenti derivati dalla tassonomia, non dal chiamante:
 - se il tipo non è ricavabile (`entrambi` senza tipo sulla sottocategoria), lo stato è
   `errore_tassonomia`: è un errore di configurazione, non una domanda.
 
-#### `componi_messaggio(stato, campi, ...)` — [`:821`](budget_sheets.py#L821)
+#### `componi_messaggio(stato, campi, ...)` — [`:813`](budget_sheets.py#L813)
 
 Un ramo per stato, e ogni ramo ritorna il **testo intero** da mostrare, con elenco numerato
 o riepilogo già dentro. `_elenco()` numera con **l'id della tassonomia, non con la
@@ -528,14 +528,14 @@ proporre una data che poi rifiuta.
 | `chiedi_importo` | importo assente o non valido | salvata | 3 |
 | `chiedi_categoria` | categoria assente o non riconosciuta | salvata | 3 |
 | `chiedi_sottocategoria` | sottocategoria assente o non riconosciuta | salvata | 3 |
-| `chiedi_conferma` | tutto raccolto, manca il «sì» | salvata | 3 |
+| `chiedi_riprova` | tutto raccolto, ma la scrittura è fallita: si riprova? | salvata | 3 |
 | `scritto` | ✓ riga sul foglio | **cancellata** | 0 |
 | `annullata` | l'utente ha lasciato perdere | **cancellata** | 3 |
 | `bozza_assente` | è arrivata una risposta senza una domanda aperta | — | 3 |
 | `bozza_scaduta` | idem, ma la bozza era scaduta per TTL | — | 3 |
 | `scrittura_in_corso` | un'altra invocazione sta già scrivendo | intatta | 3 |
-| `errore_auth` | credenziali Google da rigenerare | → `chiedi_conferma` senza «Si» | 1 |
-| `errore_scrittura` | Google ha rifiutato la scrittura | → `chiedi_conferma` senza «Si» | 2 |
+| `errore_auth` | credenziali Google da rigenerare | → `chiedi_riprova` | 1 |
+| `errore_scrittura` | Google ha rifiutato la scrittura | → `chiedi_riprova` | 2 |
 | `errore_tassonomia` | tipo non ricavabile | **non toccata** | 5 |
 | `errore_bozza` | non si riesce a salvare lo stato | non salvabile | 6 |
 | `errore_anno` | anno civile ≠ `ANNO_BUDGET` | **non toccata** | 7 |
@@ -546,14 +546,11 @@ Gli exit code valgono per l'uso da CLI; passando dal plugin conta solo `stato`. 
 benigni. `1, 2, 5, 6, 7, 8` sono la sequenza degli errori: il 7 e l'8 la continuano invece di
 infilarsi in mezzo agli stati benigni.
 
-**Due scelte di recupero che vale la pena conoscere:**
-
-- Gli errori di rete (`errore_auth`, `errore_scrittura`) riportano la bozza a
-  `chiedi_conferma` **senza** il «Si»: si riprende con una parola invece di ridettare tutto,
-  ma la scrittura non riparte da sola.
-- Rispondere «no» alla conferma **non annulla**: azzera categoria e sottocategoria e rifà la
-  domanda sulla categoria, che è l'errore più probabile in un riepilogo rifiutato. Per
-  annullare davvero serve `annulla`.
+**Il recupero dopo un errore di Google.** `errore_auth` e `errore_scrittura` mettono la bozza in
+`chiedi_riprova`: si riprende con una parola invece di ridettare tutto, ma la scrittura non
+riparte da sola. La bozza ha già tutti i campi, quindi senza questo stato qualunque messaggio
+successivo la farebbe scrivere. «Sì» riscrive, «no» annulla; una risposta non capita, o un
+campo cambiato nello stesso turno, rimostra la riga e rifà la domanda.
 
 ---
 
@@ -596,7 +593,7 @@ MESSAGGIO UTENTE
 │               ├─ risposta≠None ma nessuna bozza ────► «bozza_assente/scaduta»
 │               │
 │               ├─ risolvi_risposta(stato_prec, testo)
-│               ├─ conferma == "No" → azzera categoria+sottocategoria
+│               ├─ chiedi_riprova e «no» ─────────────► «annullata»            ✓ cancellata
 │               ├─ unisci()      fonde, mai scarta
 │               │
 │               └─ normalizza()  ordine FISSO, primo problema vince
@@ -606,7 +603,8 @@ MESSAGGIO UTENTE
                   ├─ categoria non trovata ────────► «chiedi_categoria»       ↻ +elenco
                   ├─ sottocategoria non trovata ───► «chiedi_sottocategoria»  ↻ +elenco
                   ├─ tipo non ricavabile ──────────► «errore_tassonomia»      ✗ bozza intatta
-                  ├─ conferma ≠ "Si" ──────────────► «chiedi_conferma»        ↻ +riepilogo
+                  ├─ era chiedi_riprova, e non è un «sì» da solo
+                  │                       ─────────► «chiedi_riprova»         ↻ +riepilogo
                   │     └─ risposta non sì/no → ripete con "Non ho capito."
                   │
                   └─ TUTTO A POSTO
@@ -615,8 +613,8 @@ MESSAGGIO UTENTE
                      ├─ marca "scrittura_in_corso"   ← marcatore anti-doppione
                      ├─ ESCE DAL LOCK                ← Google è lento
                      │
-                     ├─ get_access_token() ko ──────► «errore_auth»           ✗ → conferma
-                     ├─ append_row() ko ────────────► «errore_scrittura»      ✗ → conferma
+                     ├─ get_access_token() ko ──────► «errore_auth»           ✗ → riprova
+                     ├─ append_row() ko ────────────► «errore_scrittura»      ✗ → riprova
                      └─ OK ─────────────────────────► «scritto»               ✓ riga scritta
 
   ↓ in tutti i casi tranne (A) e (B0)
@@ -631,7 +629,7 @@ transform_llm_output → la risposta finale È il testo di componi_messaggio()
 
 ```jsonc
 {
-  "versione": 1,                     // BOZZA_VERSIONE: una versione ignota = bozza cancellata
+  "versione": 2,                     // BOZZA_VERSIONE: una versione ignota = bozza cancellata
   "aggiornato": 1758240000.0,        // epoch; oltre BOZZA_TTL la bozza è "scaduta"
   "stato": "chiedi_sottocategoria",  // la domanda a cui si sta aspettando risposta
   "campi": {
@@ -640,22 +638,21 @@ transform_llm_output → la risposta finale È il testo di componi_messaggio()
     "categoria": "Auto / Moto",      // nome canonico dalla tassonomia
     "sottocategoria": "",
     "descrizione": "Benzina Esso",
-    "note": "",
-    "conferma": ""                   // "" | "Si" | "No"
+    "note": ""
   }
 }
 ```
 
-`CAMPI` (i sette campi persistiti) è definito a [`:162`](budget_sheets.py#L162). Nota che
+`CAMPI` (i sei campi persistiti) è definito a [`:166`](budget_sheets.py#L166). Nota che
 `tipo` **non** è un campo persistito: si ricava a ogni turno dalla tassonomia con
 `tipo_di()`. È l'unica scelta che garantisce che una correzione della tassonomia si applichi
 anche a una bozza aperta.
 
 ### Il payload di un turno
 
-`_emetti()` produce sempre le stesse dodici chiavi, sempre lo stato completo: `stato`,
+`_emetti()` produce sempre le stesse undici chiavi, sempre lo stato completo: `stato`,
 `messaggio`, `data`, `importo`, `categoria`, `sottocategoria`, `tipo`, `descrizione`,
-`note`, `conferma`, `opzioni`, `intervallo`.
+`note`, `opzioni`, `intervallo`.
 
 Di queste, **l'handler ne gira al modello solo due**: `stato` e `messaggio`. Le altre
 esistono per la CLI, i test e la diagnostica.
@@ -678,7 +675,7 @@ esistono per la CLI, i test e la diagnostica.
 
 ### Il lock
 
-`_bozza_lock()` ([`:601`](budget_sheets.py#L601)) è un `flock` esclusivo su
+`_bozza_lock()` ([`:606`](budget_sheets.py#L606)) è un `flock` esclusivo su
 `<BOZZA_FILE>.lock`, esposto come context manager. Serializza il ciclo
 **leggi → fondi → scrivi**: senza, due invocazioni ravvicinate leggono la stessa bozza e la
 seconda scrittura perde il campo della prima.
@@ -734,9 +731,9 @@ fallisce — ed è voluto.
 | I5 | L'handler non solleva mai e ritorna sempre una stringa JSON | `tests/test_plugin.py` |
 | I6 | `nuova` deriva dal disco, mai dal modello | `tests/test_plugin.py` |
 | I7 | `transform_llm_output` sostituisce la risposta col testo dello script | `tests/test_plugin.py` |
-| I8 | I numeri mostrati sono gli id della tassonomia, non le posizioni | `tests/test_budget_sheets.py:865` |
-| I9 | Non si chiede mai una sottocategoria a una categoria che non ne ha | `tests/test_budget_sheets.py:694` |
-| I10 | Niente arriva sul foglio senza una conferma esplicita | `tests/eval_protocollo.py` |
+| I8 | I numeri mostrati sono gli id della tassonomia, non le posizioni | `tests/test_budget_sheets.py:851` |
+| I9 | Non si chiede mai una sottocategoria a una categoria che non ne ha | `tests/test_budget_sheets.py:685` |
+| I10 | Niente arriva sul foglio con un campo mancante, e dopo un errore di Google la scrittura non riparte senza un «sì» | `tests/test_budget_sheets.py` (`TestCli`) |
 | I11 | La suite non tocca mai la rete né il foglio vero | mock con `side_effect` che solleva |
 | I12 | Con l'anno disallineato non arriva niente sul foglio | `tests/test_budget_sheets.py` (`TestGuardiaAnno`) |
 | I13 | Senza id del foglio o senza anno non arriva niente sul foglio | `tests/test_budget_sheets.py` (`TestGuardiaConfigurazione`) |
@@ -772,7 +769,7 @@ cartella sbagliata; la posizione del plugin invece non sbaglia. Vedi
 
 ### Costanti
 
-Tutte in cima a [`budget_sheets.py:39-134`](budget_sheets.py#L39-L134):
+Tutte in cima a [`budget_sheets.py:41-136`](budget_sheets.py#L41-L136):
 
 | Costante | Da dove | Note |
 |---|---|---|
@@ -933,7 +930,7 @@ e, se il worktree è sporco, fa `git add -A` + commit `auto-sync: <ts>` + `git p
 
 ## 12. Test ed eval
 
-331 test, tutti con la sola stdlib, in un paio di secondi. `make test` li esegue tutti.
+314 test, tutti con la sola stdlib, in un paio di secondi. `make test` li esegue tutti.
 
 | Comando | Cosa gira |
 |---|---|
@@ -951,7 +948,7 @@ e, se il worktree è sporco, fa `git add -A` + commit `auto-sync: <ts>` + `git p
 | `test_plugin.py` | le cinque superfici e il manifest |
 | `test_schemas.py` | cosa il modello **non** deve sapere, e che il prompt resti corto |
 | `test_setup_google.py` | il consenso OAuth e la verifica: parametri PKCE, formato e permessi del token, `--force`, nessuna scrittura sul foglio |
-| `eval_protocollo.py` | il protocollo: messaggi mostrati, gating della conferma, trappole, riga finale |
+| `eval_protocollo.py` | il protocollo: messaggi mostrati, trappole, riga finale |
 | `eval_smemorato.py` | resistenza: modelli che dimenticano tutto fra un turno e l'altro |
 | `eval_modello.py` | l'interpretazione reale: un modello legge lo schema e si misura cosa ne ricava |
 
@@ -959,8 +956,8 @@ e, se il worktree è sporco, fa `git add -A` + commit `auto-sync: <ts>` + `git p
 
 `get_access_token` e `append_row` sono sostituite a ogni giro, e `urllib.request.urlopen` è
 sotto mock con un `side_effect` che **solleva**: se un giorno lo script provasse a
-raggiungere la rete per altre vie, l'eval fallisce invece di scrivere davvero. L'unico test
-che lancia lo script come processo vero non arriva mai alla conferma.
+raggiungere la rete per altre vie, l'eval fallisce invece di scrivere davvero. I test
+che lanciano lo script come processo vero si fermano prima di chiedere un token.
 
 `eval_modello.py` non esegue comandi affatto: chiede al modello *quali* campi passerebbe,
 non glieli fa passare. Non ha fallback server-side sulle richieste rifiutate — in un'eval un
@@ -994,12 +991,12 @@ dire come si comporta *quel* modello.
      *Cibo fuori*
    - [`tests/test_budget_sheets.py:414-422`](tests/test_budget_sheets.py#L414-L422) — id→nome
      per 1/3/18 e gli id fuori range (`0, 19, 99`: il `19` va alzato se aggiungi categorie)
-   - [`tests/test_budget_sheets.py:862-863`](tests/test_budget_sheets.py#L862-L863) —
+   - [`tests/test_budget_sheets.py:848-849`](tests/test_budget_sheets.py#L848-L849) —
      `"\n2. Supermercato"`, `"\n18. Rimborso"`
-   - [`tests/eval_smemorato.py:203-204`](tests/eval_smemorato.py#L203-L204) —
+   - [`tests/eval_smemorato.py:201-202`](tests/eval_smemorato.py#L201-L202) —
      `"\n3. Cibo fuori / bevute"`, `"\n5. Ristorante"`
-   - `tests/casi_eval.json` — solo se tocchi una delle voci usate nei 20 casi
-   - [`README.md:9-15`](README.md#L9-L15) — il dialogo d'esempio
+   - `tests/casi_eval.json` — solo se tocchi una delle voci usate nei 16 casi
+   - [`README.md:8-17`](README.md#L8-L17) — il dialogo d'esempio
 5. `make test`
 
 **Due trappole:**
@@ -1011,15 +1008,15 @@ dire come si comporta *quel* modello.
   «Descrizione» farebbe fallire il test per collisione con il testo dello schema.
 
 > ⚠️ **`_TASSONOMIA_CACHE` è globale di processo e non viene mai invalidata**
-> ([`:267`](budget_sheets.py#L267)). Dopo aver modificato `tassonomia.yaml` sul server serve
+> ([`:271`](budget_sheets.py#L271)). Dopo aver modificato `tassonomia.yaml` sul server serve
 > un ricaricamento del plugin (o un riavvio del processo Hermes) perché la modifica abbia
 > effetto. Da CLI non si nota, perché ogni invocazione è un processo nuovo.
 
 ### 13.2 Cambiare un messaggio mostrato all'utente
 
-Unico posto: [`componi_messaggio()`](budget_sheets.py#L821). Non esistono copie altrove — è
+Unico posto: [`componi_messaggio()`](budget_sheets.py#L813). Non esistono copie altrove — è
 l'invariante I2. Controlla però le asserzioni letterali in `test_budget_sheets.py` e in
-[`eval_smemorato.py:196-204`](tests/eval_smemorato.py#L196-L204), che legge il testo mostrato
+[`eval_smemorato.py:194-202`](tests/eval_smemorato.py#L194-L202), che legge il testo mostrato
 per trovarci dentro il numero da digitare. `casi_eval.json` invece non contiene testo di
 messaggi: i suoi `stati_attesi` sono nomi di stato.
 
@@ -1027,11 +1024,11 @@ messaggi: i suoi `stati_attesi` sono nomi di stato.
 
 Tocca cinque punti, in quest'ordine:
 
-1. `CAMPI` ([`:162`](budget_sheets.py#L162)) — se il campo va persistito nella bozza;
+1. `CAMPI` ([`:166`](budget_sheets.py#L166)) — se il campo va persistito nella bozza;
 2. `CAMPI_TOOL` + `properties` in [`schemas.py`](schemas.py) — se il modello deve estrarlo;
 3. `normalizza()` — se serve validazione e una domanda dedicata (nuovo stato `chiedi_*`);
 4. `risolvi_risposta()` — la mappa stato→campo;
-5. `ETICHETTE` ([`:797`](budget_sheets.py#L797)) e `append_row()` — riepilogo e colonna.
+5. `ETICHETTE` ([`:789`](budget_sheets.py#L789)) e `append_row()` — riepilogo e colonna.
 
 Se aggiungi uno stato `chiedi_*`, aggiungi anche il ramo in `componi_messaggio()`: il
 fallback ritorna `dettaglio`, cioè stringa vuota, e l'utente vedrebbe un messaggio vuoto.
@@ -1043,7 +1040,7 @@ crea ciascuna sul proprio. Non serve una release.
 
 **L'ordine conta: prima la scheda sul foglio, poi l'anno.** Finché l'anno civile e
 `ANNO_BUDGET` non combaciano, `anno_disallineato()`
-([`:468`](budget_sheets.py#L468)) blocca ogni turno con lo stato `errore_anno` e il plugin
+([`:472`](budget_sheets.py#L472)) blocca ogni turno con lo stato `errore_anno` e il plugin
 non registra niente — lo dice nominando entrambi gli anni. È deliberato: la scheda del nuovo
 anno potrebbe non esistere ancora, e scrivere comunque su quella vecchia è peggio di un
 errore. L'unica cosa che resta possibile è `annulla`, perché chi ha un dialogo a metà deve
@@ -1092,8 +1089,8 @@ proprio perché misura il modello vero.
 `in_dialogo()` è definito come `stato_corrente().startswith("chiedi_")`. Lo stato
 `scrittura_in_corso` non inizia per `chiedi_`, quindi `in_dialogo()` ritorna `False`,
 quindi `forza_instradamento` imposta `nuova=True`, quindi `_turno` esegue `cancella_bozza()`
-alla [riga 1054](budget_sheets.py#L1054) — **cancellando il marcatore prima di leggerlo** alla
-[riga 1057](budget_sheets.py#L1057).
+alla [riga 1047](budget_sheets.py#L1047) — **cancellando il marcatore prima di leggerlo** alla
+[riga 1050](budget_sheets.py#L1050).
 
 La guardia scatta solo da CLI, invocata senza `--nuova`.
 
@@ -1101,12 +1098,12 @@ La guardia scatta solo da CLI, invocata senza `--nuova`.
 
 1. il turno 2 apre una transazione nuova a campi vuoti e comincia a chiedere;
 2. quando il turno 1 completa la scrittura, esegue `cancella_bozza()` alla
-   [riga 1139](budget_sheets.py#L1139) e **cancella la bozza del turno 2**;
+   [riga 1135](budget_sheets.py#L1135) e **cancella la bozza del turno 2**;
 3. l'utente risponde alla domanda del turno 2 e riceve `bozza_assente`.
 
-**Dove intervenire:** `in_dialogo()` ([`:1008`](budget_sheets.py#L1008)) — far sì che consideri
+**Dove intervenire:** `in_dialogo()` ([`:1001`](budget_sheets.py#L1001)) — far sì che consideri
 anche `scrittura_in_corso` come «dialogo in corso» — oppure spostare la guardia della riga
-1030 prima del `if nuova` della riga 1026.
+1050 prima del `if nuova` della riga 1046.
 
 ### 14.2 `bozza_scaduta` non raggiunge mai l'utente con quel nome
 
@@ -1117,7 +1114,7 @@ una bozza scaduta la **cancella già lì** e ritorna la stringa `"scaduta"`. Qua
 esegue, il file non c'è più: `carica_bozza()` ritorna `None` e lo stato emesso è
 `bozza_assente`.
 
-Oggi è innocuo perché [`componi_messaggio:875`](budget_sheets.py#L875) rende i due stati con
+Oggi è innocuo perché [`componi_messaggio:869`](budget_sheets.py#L869) rende i due stati con
 lo stesso testo. Ma se un giorno si volesse dire «la transazione di prima è scaduta» invece
 di «non sto registrando niente», non basterebbe cambiare quel ramo.
 
@@ -1146,7 +1143,7 @@ potrebbero scambiarsi il messaggio.
 
 | Dove | Cosa |
 |---|---|
-| [`budget_sheets.py:1153`](budget_sheets.py#L1153) | l'help di `--categoria` dice `references/tassonomia.yaml`: quella cartella non esiste più |
+| [`budget_sheets.py:1149`](budget_sheets.py#L1149) | l'help di `--categoria` dice `references/tassonomia.yaml`: quella cartella non esiste più |
 | [`tests/eval_modello.py:78`](tests/eval_modello.py#L78) | stessa etichetta stantia nel prompt dell'eval |
 | [`tests/eval_protocollo.py:29`](tests/eval_protocollo.py#L29) | importa `TASSONOMIA` e non lo usa |
 | [`tests/casi_eval.json:8`](tests/casi_eval.json#L8) | un commento cita ancora `SKILL.md`, rimossa in `5eb3258` |
@@ -1155,7 +1152,7 @@ potrebbero scambiarsi il messaggio.
 ### 14.6 Interfaccia legacy a tipi misti
 
 I wrapper `validate_categoria`, `validate_sottocategoria`, `find_categoria_by_id`,
-`find_sottocategoria_by_id` ([`:383-427`](budget_sheets.py#L383-L427)) ritornano `False` in
+`find_sottocategoria_by_id` ([`:387-431`](budget_sheets.py#L387-L431)) ritornano `False` in
 caso di fallimento e una stringa (a volte `""`, che è falsy) in caso di successo. Sono
 l'interfaccia storica, usata solo dai test; il codice di produzione usa
 `trova_categoria`/`trova_sottocategoria`, che ritornano `None` o il dizionario. Non
@@ -1164,8 +1161,17 @@ aggiungere chiamanti ai wrapper.
 ### 14.7 Nessun retry sugli errori transitori di Google
 
 `_api_request` ritenta solo sul 401. Un 503 o un timeout diventa `errore_scrittura`, che
-riporta alla conferma e delega all'utente il riprovare. È una scelta difendibile — meglio
+porta a `chiedi_riprova` e delega all'utente il riprovare. È una scelta difendibile — meglio
 chiedere che rischiare un doppione — ma è una scelta, non un'omissione.
+
+### 14.8 Due chiamate al tool nello stesso turno scrivono due righe
+
+**Gravità:** bassa · **Da quando non c'è la conferma** ([SPEC-08](specs/08-niente-conferma.md))
+
+Se il modello chiama il tool due volte in un turno con tutti i campi, si scrivono due righe. È
+giusto per «benzina 50 e caffè 2», è un doppione se la chiamata è la stessa ripetuta. In
+entrambi i casi la cassetta tiene un solo messaggio, quindi l'utente legge solo l'ultimo
+«Registrato».
 
 ---
 
@@ -1175,7 +1181,7 @@ chiedere che rischiare un doppione — ma è una scelta, non un'omissione.
 |---|---|
 | **bozza** | lo stato del dialogo su disco: campi raccolti + stato + timestamp |
 | **cassetta** | `tools._ULTIMO`: il deposito da cui `transform_llm_output` ripesca il testo del turno |
-| **campo** | uno dei sette valori di una transazione (`CAMPI`) |
+| **campo** | uno dei sei valori di una transazione (`CAMPI`) |
 | **stato** | il nome del punto in cui si trova il dialogo (`chiedi_*`, `scritto`, `errore_*`…) |
 | **superficie** | uno dei cinque punti di estensione di Hermes usati per vincolare il modello |
 | **tassonomia** | l'albero categorie → sottocategorie, con il tipo (entrata/uscita) |

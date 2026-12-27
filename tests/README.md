@@ -20,7 +20,7 @@ make eval-modello     # l'eval col modello: chiamate a pagamento
 | `test_plugin.py` | Il plugin: manifest coerente con quello che `register()` registra davvero, e i vincoli che deve imporre — il middleware che deriva `nuova` dal disco, `transform_llm_output` che sostituisce la risposta col messaggio dello script, `pre_tool_call` che blocca lo script shellato. |
 | `test_schemas.py` | Che lo schema del tool — l'unico testo che il modello legge a ogni turno — non sappia cose che non sono affar suo: percorsi, interprete, flag da riga di comando, i messaggi dello script, l'elenco delle categorie, il foglio di destinazione. E che resti corto. |
 | `percorsi.py` | Dove stanno le cose, in un posto solo. |
-| `eval_protocollo.py` | La skill a livello di protocollo: rigioca le conversazioni di `casi_eval.json` e verifica messaggi mostrati, gating della conferma, trappole e riga finale. |
+| `eval_protocollo.py` | La skill a livello di protocollo: rigioca le conversazioni di `casi_eval.json` e verifica messaggi mostrati, trappole e riga finale. |
 | `eval_smemorato.py` | La resistenza: modelli che dimenticano tutto fra un turno e l'altro devono arrivare lo stesso alla stessa riga. |
 | `eval_modello.py` | L'interpretazione: un modello legge lo schema del tool insieme al messaggio informale, e si verifica che ne ricavi i campi giusti. |
 | `casi_eval.json` | I casi, condivisi dalle tre eval. |
@@ -30,8 +30,8 @@ make eval-modello     # l'eval col modello: chiamate a pagamento
 Le due funzioni che parlano con Google — `get_access_token` e `append_row` — sono
 sostituite a ogni giro, e `urllib.request.urlopen` e' sotto mock con un `side_effect`
 che solleva: se un giorno lo script provasse a raggiungere la rete per altre vie,
-l'eval fallisce invece di scrivere davvero. L'unico test che lancia lo script come
-processo vero non arriva mai alla conferma, quindi si ferma sulla validazione.
+l'eval fallisce invece di scrivere davvero. I test che lanciano lo script come
+processo vero si fermano prima di chiedere un token: a una domanda o a una guardia.
 
 `test_plugin.py` scrive la bozza in un file temporaneo (`BUDGET_BOZZA_FILE`, impostato
 prima di caricare il plugin): senza, userebbe la bozza vera del profilo.
@@ -49,12 +49,12 @@ Una voce in `casi_eval.json`:
   "descrizione": "cosa dimostra questo caso",
   "messaggio": "il messaggio informale dell'utente",
   "interpretazione": {                  // i campi della PRIMA chiamata; "" = non deducibile
-    "data": "", "categoria": "Supermercato", "sottocategoria": "",
+    "data": "", "categoria": "", "sottocategoria": "",
     "importo": "40.00", "descrizione": "Spesa"
   },
   "valuta_interpretazione": true,       // false se l'interpretazione e' sbagliata apposta
-  "risposte": ["sì"],                   // cosa risponde l'utente, in ordine
-  "stati_attesi": ["chiedi_conferma"],  // gli stati attraversati, in ordine
+  "risposte": ["2"],                    // cosa risponde l'utente, in ordine
+  "stati_attesi": ["chiedi_categoria"], // gli stati attraversati, in ordine
   "esito": "scritta",                   // scritta | non_scritta | loop | errore
   "riga_attesa": {                      // null se non si deve scrivere niente
     "data": "OGGI", "tipo": "Uscita", "categoria": "Supermercato",

@@ -70,7 +70,7 @@ class TestNienteTestoDelloScript(unittest.TestCase):
         campi.update({"categoria": "Cibo fuori / bevute", "importo": 30.0})
         return [bs.componi_messaggio(s, campi, tipo="Uscita") for s in
                 ("chiedi_data", "chiedi_importo", "chiedi_categoria",
-                 "chiedi_sottocategoria", "chiedi_conferma")]
+                 "chiedi_sottocategoria", "chiedi_riprova")]
 
     def test_nessuna_domanda_dello_script_e_copiata(self):
         for messaggio in self.messaggi_dello_script():
@@ -86,7 +86,7 @@ class TestNienteTestoDelloScript(unittest.TestCase):
                                  "l'elenco arriva dallo script, non da qui")
 
     def test_niente_riepilogo(self):
-        for etichetta in ("Sottocategoria:", "Tipo:", "Confermi?"):
+        for etichetta in ("Sottocategoria:", "Tipo:", "Riprovo"):
             with self.subTest(etichetta=etichetta):
                 self.assertNotIn(etichetta, PROMPT)
 

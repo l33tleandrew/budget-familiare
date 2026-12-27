@@ -12,7 +12,12 @@ agente  │ Quale categoria? Rispondi con il numero.
         │ …
 utente  │ 4
 agente  │ Quale sottocategoria di «Auto / Moto»? …
+utente  │ 1
+agente  │ Registrato. …
 ```
+
+Non c'è una richiesta di conferma: appena ci sono tutti i campi la riga è sul foglio, e il
+messaggio finale la mostra per intero. Un errore si corregge direttamente lì.
 
 ## Installazione
 
@@ -155,7 +160,7 @@ python3 <profilo>/plugins/budget-familiare/budget_sheets.py append --importo 30 
 ## Test
 
 ```bash
-make test             # 331 test, nessuna rete, nessuna riga sul foglio
+make test             # 314 test, nessuna rete, nessuna riga sul foglio
 make plugin           # solo il plugin
 make eval             # rigioca le conversazioni di tests/casi_eval.json
 make eval-smemorato   # un modello che non ricorda niente deve arrivare in fondo

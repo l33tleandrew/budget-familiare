@@ -11,7 +11,9 @@ lo chiama non deve ricordare niente fra un turno e l'altro.
 
   # ogni turno successivo: solo quello che ha risposto l'utente
   python3 budget_sheets.py append --risposta "5"
-  python3 budget_sheets.py append --risposta "si"
+
+Quando l'ultimo campo e' al suo posto la riga si scrive, nello stesso turno: non
+c'e' una richiesta di conferma.
 
 Ogni invocazione stampa su stdout un solo JSON con le stesse chiavi. Le due che
 contano sono "messaggio" (il testo completo da mostrare all'utente, elenco
@@ -157,9 +159,11 @@ try:
     BOZZA_TTL = int(os.environ.get("BUDGET_BOZZA_TTL_MIN", "15")) * 60
 except ValueError:
     BOZZA_TTL = 15 * 60  # un env var storto non deve far esplodere l'import
-BOZZA_VERSIONE = 1
+# 2: tolta la conferma. Una bozza di prima, ferma su "Confermi?", non va ripresa:
+# ha tutti i campi, e qualunque risposta — anche "no" — la farebbe scrivere.
+BOZZA_VERSIONE = 2
 
-CAMPI = ("data", "importo", "categoria", "sottocategoria", "descrizione", "note", "conferma")
+CAMPI = ("data", "importo", "categoria", "sottocategoria", "descrizione", "note")
 
 # ─────────────────────────────────────────────
 # Auth helpers
@@ -328,7 +332,7 @@ def _piatto(s):
     """Minuscolo e senza accenti, per confrontare quello che scrive l'utente.
 
     "Sì", "SI", "si " diventano tutti "si"; "Cura / Benessere" diventa
-    "cura / benessere". Serve sia per la conferma sia per i nomi di categoria.
+    "cura / benessere". Serve sia per i si'/no sia per i nomi di categoria.
     """
     s = unicodedata.normalize("NFD", str(s).strip().lower())
     return "".join(c for c in s if not unicodedata.combining(c))
@@ -580,9 +584,10 @@ _SI = {"si", "s", "ok", "okay", "yes", "y", "va bene", "vabene", "certo",
 _NO = {"no", "n", "annulla", "no grazie", "sbagliato", "negativo", "lascia perdere"}
 
 
-def interpreta_conferma(testo):
-    """'Si' | 'No' | '' (non capito: si rimostra il riepilogo).
+def interpreta_si_no(testo):
+    """'Si' | 'No' | '' (non capito: si rifa' la domanda).
 
+    Serve solo a `chiedi_riprova`, l'unica domanda a cui si risponde si' o no.
     "1" e "2" sono deliberatamente fuori da entrambi gli insiemi: sarebbero
     ambigui contro un numero di categoria se lo stato andasse alla deriva.
     """
@@ -695,24 +700,18 @@ def _stessa_categoria(a, b):
 def unisci(campi, nuovi):
     """Fonde nella bozza i campi nuovi, ignorando quelli non passati (None).
 
-    Regola d'oro: nel dubbio si fonde e si richiede conferma, mai si scarta. La
-    conferma e' la rete di sicurezza — niente arriva sul foglio senza che
-    l'utente abbia letto la riga intera — quindi una fusione sbagliata e'
-    visibile e si annulla in un turno, mentre uno scarto automatico sarebbe
-    silenzioso e distruggerebbe quello che l'utente aveva gia' detto.
+    Regola d'oro: nel dubbio si fonde, mai si scarta. Una fusione sbagliata si
+    vede, perche' il messaggio finale mostra la riga intera; uno scarto
+    automatico sarebbe silenzioso e distruggerebbe quello che l'utente aveva
+    gia' detto.
     """
     campi = dict(campi)
-    cambiato = False
     for chiave, valore in nuovi.items():
         if valore is None or chiave not in CAMPI:
             continue
         if chiave == "categoria" and not _stessa_categoria(valore, campi.get("categoria")):
             campi["sottocategoria"] = ""  # appartiene alla categoria di prima
         campi[chiave] = valore
-        if chiave != "conferma":
-            cambiato = True
-    if cambiato:
-        campi["conferma"] = ""  # ogni modifica invalida una conferma gia' data
     return campi
 
 
@@ -764,9 +763,6 @@ def normalizza(campi):
     if tipo_di(cat, sotto) is None:
         return campi, "errore_tassonomia", ""
 
-    if campi.get("conferma") != "Si":
-        return campi, "chiedi_conferma", ""
-
     return campi, None, ""
 
 
@@ -784,11 +780,7 @@ def risolvi_risposta(stato, testo):
         "chiedi_categoria": "categoria",
         "chiedi_sottocategoria": "sottocategoria",
     }.get(stato)
-    if campo:
-        return {campo: testo}
-    if stato == "chiedi_conferma":
-        return {"conferma": interpreta_conferma(testo)}
-    return {}
+    return {campo: testo} if campo else {}
 
 # ─────────────────────────────────────────────
 # Messaggi: il testo completo da mostrare all'utente
@@ -823,7 +815,7 @@ def componi_messaggio(stato, campi, rifiutato="", tipo="", dettaglio=""):
 
     Chi chiama deve avere esattamente una cosa da stampare, e stamparla deve
     essere la strada facile. Per lo stesso motivo i messaggi sono battute
-    complete e non frammenti da modulo: "Confermi?" da solo non e' una frase che
+    complete e non frammenti da modulo: "Riprovo?" da solo non e' una frase che
     si possa ripetere, e chi la riceve fa la cosa ragionevole — la riscrive.
     """
     if stato == "chiedi_data":
@@ -862,9 +854,11 @@ def componi_messaggio(stato, campi, rifiutato="", tipo="", dettaglio=""):
         return (f"{testa}Quale sottocategoria di «{cat['nome']}»? Rispondi con il numero.\n\n"
                 + _elenco(cat["sottocategorie"]))
 
-    if stato == "chiedi_conferma":
+    if stato == "chiedi_riprova":
         testa = "Non ho capito. Rispondi sì o no.\n\n" if rifiutato else ""
-        return f"{testa}{riepilogo(campi, tipo)}\n\nConfermi?"
+        return (f"{testa}Questa transazione non è ancora sul foglio, perché la "
+                f"scrittura non è riuscita.\n\n{riepilogo(campi, tipo)}\n\n"
+                "Riprovo a registrarla?")
 
     if stato == "scritto":
         return f"Registrato.\n\n{riepilogo(campi, tipo)}"
@@ -965,7 +959,6 @@ def _emetti(stato, campi, rifiutato="", tipo="", intervallo="", opzioni=None):
         "tipo": tipo,
         "descrizione": campi.get("descrizione", ""),
         "note": campi.get("note", ""),
-        "conferma": campi.get("conferma", ""),
         "opzioni": opzioni or [],
         "intervallo": intervallo,
     }
@@ -1064,23 +1057,27 @@ def _turno(*, nuova, annulla, risposta, data, importo, categoria,
             _emetti("bozza_scaduta" if bozza == "scaduta" else "bozza_assente", campi_vuoti())
 
         campi = bozza["campi"] if isinstance(bozza, dict) else campi_vuoti()
-        nuovi = {c: passati.get(c) for c in CAMPI if c != "conferma"}
+        nuovi = dict(passati)
         if risposta is not None:
             nuovi.update(risolvi_risposta(bozza["stato"], risposta))
 
-        conferma_rifiutata = (risposta is not None
-                              and bozza["stato"] == "chiedi_conferma"
-                              and nuovi.get("conferma") == "")
-        if nuovi.get("conferma") == "No":
-            # "No" non annulla: tiene data e importo e rifa' la domanda sulla
-            # categoria, che e' l'errore piu' probabile in un riepilogo rifiutato.
-            nuovi.update({"categoria": "", "sottocategoria": "", "conferma": ""})
+        da_riprovare = isinstance(bozza, dict) and bozza["stato"] == "chiedi_riprova"
+        esito = interpreta_si_no(risposta) if da_riprovare and risposta is not None else ""
+        if esito == "No":
+            cancella_bozza()
+            _emetti("annullata", campi_vuoti())
 
         campi = unisci(campi, nuovi)
         campi, stato, rifiutato = normalizza(campi)
 
-        if stato == "chiedi_conferma" and conferma_rifiutata:
-            rifiutato = risposta
+        if da_riprovare and stato is None:
+            # I campi sono gia' tutti al loro posto, quindi senza questo cancello
+            # qualunque messaggio dopo un errore farebbe ripartire la scrittura.
+            # Riparte solo con un si', e solo sulla riga che l'utente ha visto.
+            intatta = all(v is None for v in passati.values())
+            if esito != "Si" or not intatta:
+                stato = "chiedi_riprova"
+                rifiutato = risposta if risposta and not esito else ""
 
         def _salva(nuovo_stato):
             try:
@@ -1116,11 +1113,10 @@ def _turno(*, nuova, annulla, risposta, data, importo, categoria,
     def _fallita(stato_errore, eccezione):
         print(f"ERRORE {stato_errore.removeprefix('errore_')}: {eccezione}", file=sys.stderr)
         with _bozza_lock():
-            # Riportata alla conferma, senza il "Si": si riprende con una parola
-            # invece di ridettare tutto, ma la scrittura non riparte da sola.
-            campi["conferma"] = ""
+            # Si riprende con una parola invece di ridettare tutto, ma la
+            # scrittura non riparte da sola.
             with contextlib.suppress(OSError):
-                salva_bozza("chiedi_conferma", campi)
+                salva_bozza("chiedi_riprova", campi)
         _emetti(stato_errore, campi, tipo=tipo)
 
     try:
