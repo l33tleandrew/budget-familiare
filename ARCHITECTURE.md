@@ -369,7 +369,7 @@ categoria se lo stato andasse alla deriva.
 
 ### 4.6 `tassonomia.yaml` — il dato
 
-17 categorie con id 1..17, ciascuna con una lista `sottocategorie` (sempre presente, `[]` se
+18 categorie con id 1..18, ciascuna con una lista `sottocategorie` (sempre presente, `[]` se
 vuota) i cui id **ripartono da 1 dentro ogni categoria**: il «5» di *Cibo fuori* non è il
 «5» di *Auto / Moto*.
 
@@ -933,7 +933,7 @@ e, se il worktree è sporco, fa `git add -A` + commit `auto-sync: <ts>` + `git p
 
 ## 12. Test ed eval
 
-329 test, tutti con la sola stdlib, in meno di un secondo. `make test` li esegue tutti.
+331 test, tutti con la sola stdlib, in un paio di secondi. `make test` li esegue tutti.
 
 | Comando | Cosa gira |
 |---|---|
@@ -988,14 +988,14 @@ dire come si comporta *quel* modello.
       for c in b.leggi_tassonomia()]"
    ```
 4. Aggiorna i punti che hanno **copiato** il dato:
-   - [`tests/test_budget_sheets.py:385`](tests/test_budget_sheets.py#L385) — il conteggio `17`
+   - [`tests/test_budget_sheets.py:385`](tests/test_budget_sheets.py#L385) — il conteggio `18`
    - [`tests/test_budget_sheets.py:389-403`](tests/test_budget_sheets.py#L389-L403) — nomi,
      insieme delle categorie senza sottocategorie, lista ordinata delle sottocategorie di
      *Cibo fuori*
    - [`tests/test_budget_sheets.py:414-422`](tests/test_budget_sheets.py#L414-L422) — id→nome
-     per 1/3/17 e gli id fuori range (`0, 18, 99`: il `18` va alzato se aggiungi categorie)
+     per 1/3/18 e gli id fuori range (`0, 19, 99`: il `19` va alzato se aggiungi categorie)
    - [`tests/test_budget_sheets.py:862-863`](tests/test_budget_sheets.py#L862-L863) —
-     `"\n2. Supermercato"`, `"\n17. Beneficienza"`
+     `"\n2. Supermercato"`, `"\n18. Rimborso"`
    - [`tests/eval_smemorato.py:203-204`](tests/eval_smemorato.py#L203-L204) —
      `"\n3. Cibo fuori / bevute"`, `"\n5. Ristorante"`
    - `tests/casi_eval.json` — solo se tocchi una delle voci usate nei 20 casi
@@ -1150,7 +1150,7 @@ potrebbero scambiarsi il messaggio.
 | [`tests/eval_modello.py:78`](tests/eval_modello.py#L78) | stessa etichetta stantia nel prompt dell'eval |
 | [`tests/eval_protocollo.py:29`](tests/eval_protocollo.py#L29) | importa `TASSONOMIA` e non lo usa |
 | [`tests/casi_eval.json:8`](tests/casi_eval.json#L8) | un commento cita ancora `SKILL.md`, rimossa in `5eb3258` |
-| [`tassonomia.yaml:224`](tassonomia.yaml#L224) | la voce `"Altro"` di *Salute* ha due spazi in coda — l'unica riga del file in queste condizioni (c'è un test che ne verifica il trim) |
+| [`tassonomia.yaml:232`](tassonomia.yaml#L232) | la voce `"Altro"` di *Salute* ha due spazi in coda — l'unica riga del file in queste condizioni (c'è un test che ne verifica il trim) |
 
 ### 14.6 Interfaccia legacy a tipi misti
 

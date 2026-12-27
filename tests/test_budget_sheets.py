@@ -382,9 +382,9 @@ class TestTassonomia(unittest.TestCase):
         self.mappa = bs.get_taxonomy_map()
 
     def test_tutte_le_categorie_lette(self):
-        self.assertEqual(len(self.mappa), 17)
+        self.assertEqual(len(self.mappa), 18)
         self.assertIn("Stipendio", self.mappa)
-        self.assertIn("Beneficienza", self.mappa)
+        self.assertIn("Rimborso", self.mappa)
 
     def test_nomi_con_barra_e_spazi_preservati(self):
         self.assertIn("Cibo fuori / bevute", self.mappa)
@@ -393,7 +393,7 @@ class TestTassonomia(unittest.TestCase):
 
     def test_categorie_senza_sottocategorie(self):
         for c in ("Stipendio", "Supermercato", "Abbigliamento",
-                  "Divertimento", "Cultura", "Beneficienza"):
+                  "Divertimento", "Cultura", "Beneficienza", "Rimborso"):
             with self.subTest(c=c):
                 self.assertEqual(self.mappa[c], [])
 
@@ -414,10 +414,10 @@ class TestCategoria(unittest.TestCase):
     def test_id_risolto_in_nome(self):
         self.assertEqual(bs.find_categoria_by_id(1), "Stipendio")
         self.assertEqual(bs.find_categoria_by_id(3), "Cibo fuori / bevute")
-        self.assertEqual(bs.find_categoria_by_id(17), "Beneficienza")
+        self.assertEqual(bs.find_categoria_by_id(18), "Rimborso")
 
     def test_id_inesistente(self):
-        for i in (0, 18, 99):
+        for i in (0, 19, 99):
             with self.subTest(i=i):
                 self.assertIs(bs.find_categoria_by_id(i), False)
 
@@ -860,7 +860,7 @@ class TestMessaggi(unittest.TestCase):
         m = self.messaggio("chiedi_categoria")
         self.assertIn("Quale categoria? Rispondi con il numero.", m)
         self.assertIn("\n2. Supermercato", m)
-        self.assertIn("\n17. Beneficienza", m)
+        self.assertIn("\n18. Rimborso", m)
 
     def test_i_numeri_sono_gli_id_della_tassonomia(self):
         m = self.messaggio("chiedi_categoria")
