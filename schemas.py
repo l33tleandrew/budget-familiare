@@ -91,10 +91,6 @@ REGISTRA_TRANSAZIONE = {
                     "(\"carta\", \"bonifico\") e non chiederlo mai."
                 ),
             },
-            "note": {
-                "type": "string",
-                "description": "Sempre stringa vuota.",
-            },
             "annulla": {
                 "type": "boolean",
                 "description": (
@@ -126,4 +122,4 @@ def schema(conti):
 # dimenticanza: decidere se il turno apre una transazione nuova o ne continua una
 # non e' un giudizio, e' una lettura del disco. La fa il middleware.
 CAMPI_TOOL = ("risposta", "data", "importo", "categoria", "sottocategoria",
-              "descrizione", "conto", "note", "annulla")
+              "descrizione", "conto", "annulla")

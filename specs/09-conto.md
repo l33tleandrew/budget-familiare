@@ -33,6 +33,7 @@ la transazione. Il plugin non la conosce e non la compila.
 - `unisci()` ignora un conto vuoto o sconosciuto, invece di sovrascrivere quello già detto.
 - In `schemas.py` un parametro `conto`; l'`enum` lo mette `schema()` alla registrazione.
 - Ordine delle colonne: … F descrizione, **G conto, H note**. L'intervallo passa da `A:G` a `A:H`.
+  *(Superato: la colonna note è stata poi tolta dal foglio e dal plugin; l'intervallo è `A:G`.)*
 
 ---
 
@@ -50,7 +51,7 @@ la transazione. Il plugin non la conosce e non la compila.
 - [x] Il conto del primo messaggio sopravvive a un dialogo di più turni
 - [x] `make test` verde: 314 → **341**; `make eval` e `make eval-smemorato` 19/19
 - [ ] `CONTI` impostata nel `.env` dell'istanza, e Hermes riavviato
-- [ ] Sul foglio vero le intestazioni sono, in ordine, descrizione, conto, note
+- [ ] Sul foglio vero le intestazioni sono, in ordine, descrizione, conto
 - [ ] `make eval-modello` (a pagamento): la descrizione di `conto` non è misurata
 
 ---

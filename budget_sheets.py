@@ -186,8 +186,7 @@ except ValueError:
 # ha tutti i campi, e qualunque risposta — anche "no" — la farebbe scrivere.
 BOZZA_VERSIONE = 2
 
-CAMPI = ("data", "importo", "categoria", "sottocategoria", "descrizione", "conto",
-         "note")
+CAMPI = ("data", "importo", "categoria", "sottocategoria", "descrizione", "conto")
 
 # ─────────────────────────────────────────────
 # Auth helpers
@@ -830,7 +829,7 @@ def risolvi_risposta(stato, testo):
 
 ETICHETTE = (("Importo", "importo"), ("Data", "data"), ("Tipo", "tipo"),
              ("Categoria", "categoria"), ("Sottocategoria", "sottocategoria"),
-             ("Descrizione", "descrizione"), ("Conto", "conto"), ("Note", "note"))
+             ("Descrizione", "descrizione"), ("Conto", "conto"))
 
 
 def riepilogo(campi, tipo):
@@ -951,11 +950,11 @@ def componi_messaggio(stato, campi, rifiutato="", tipo="", dettaglio=""):
 # ─────────────────────────────────────────────
 
 def append_row(access_token, data, tipo, categoria, sottocategoria, importo, descrizione,
-               conto, note):
-    row = [[data, tipo, categoria, sottocategoria, float(importo), descrizione, conto, note]]
+               conto):
+    row = [[data, tipo, categoria, sottocategoria, float(importo), descrizione, conto]]
     url = (
         f"https://sheets.googleapis.com/v4/spreadsheets/{GOOGLE_SPREADSHEET_ID}"
-        f"/values/{urllib.parse.quote(GOOGLE_SHEET_NAME)}!A:H:append"
+        f"/values/{urllib.parse.quote(GOOGLE_SHEET_NAME)}!A:G:append"
         f"?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS"
     )
     result, _ = _api_request("POST", url, access_token, body={"values": row})
@@ -1002,7 +1001,6 @@ def _emetti(stato, campi, rifiutato="", tipo="", intervallo="", opzioni=None):
         "tipo": tipo,
         "descrizione": campi.get("descrizione", ""),
         "conto": campi.get("conto", ""),
-        "note": campi.get("note", ""),
         "opzioni": opzioni or [],
         "intervallo": intervallo,
     }
@@ -1052,8 +1050,7 @@ def in_dialogo():
 
 
 def esegui(*, nuova=False, annulla=False, risposta=None, data=None, importo=None,
-           categoria=None, sottocategoria=None, descrizione=None, conto=None,
-           note=None):
+           categoria=None, sottocategoria=None, descrizione=None, conto=None):
     """Un turno di dialogo. Ritorna il payload: non stampa e non esce.
 
     E' il punto d'ingresso per chi chiama lo script da dentro un processo. La
@@ -1063,17 +1060,17 @@ def esegui(*, nuova=False, annulla=False, risposta=None, data=None, importo=None
     try:
         _turno(nuova=nuova, annulla=annulla, risposta=risposta, data=data,
                importo=importo, categoria=categoria, sottocategoria=sottocategoria,
-               descrizione=descrizione, conto=conto, note=note)
+               descrizione=descrizione, conto=conto)
     except _Risultato as risultato:
         return risultato.payload
     raise AssertionError("_turno finisce sempre con _emetti")
 
 
 def _turno(*, nuova, annulla, risposta, data, importo, categoria,
-           sottocategoria, descrizione, conto, note):
+           sottocategoria, descrizione, conto):
     passati = {"data": data, "importo": importo, "categoria": categoria,
                "sottocategoria": sottocategoria, "descrizione": descrizione,
-               "conto": conto, "note": note}
+               "conto": conto}
 
     with _bozza_lock():
         if annulla:
@@ -1172,7 +1169,7 @@ def _turno(*, nuova, annulla, risposta, data, importo, categoria,
     try:
         intervallo = append_row(token, campi["data"], tipo, campi["categoria"],
                                 campi["sottocategoria"], campi["importo"],
-                                campi["descrizione"], campi["conto"], campi["note"])
+                                campi["descrizione"], campi["conto"])
     except Exception as e:
         _fallita("errore_scrittura", e)
 
@@ -1197,7 +1194,6 @@ def main():
     p.add_argument("--descrizione",    default=None)
     p.add_argument("--conto",          default=None,
                    help="Uno dei nomi in CONTI (default: il primo)")
-    p.add_argument("--note",           default=None)
 
     args = parser.parse_args()
     if args.command != "append":
@@ -1208,7 +1204,7 @@ def main():
     payload = esegui(nuova=args.nuova, annulla=args.annulla, risposta=args.risposta,
                      data=args.data, importo=args.importo, categoria=args.categoria,
                      sottocategoria=args.sottocategoria, descrizione=args.descrizione,
-                     conto=args.conto, note=args.note)
+                     conto=args.conto)
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     sys.exit(EXIT.get(payload["stato"], 3))
 

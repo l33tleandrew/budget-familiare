@@ -33,7 +33,7 @@ import budget_sheets as bs  # noqa: E402
 
 OGGI = datetime.now().strftime("%d/%m/%Y")
 CHIAVI = {"stato", "messaggio", "data", "importo", "categoria", "sottocategoria",
-          "tipo", "descrizione", "conto", "note", "opzioni", "intervallo"}
+          "tipo", "descrizione", "conto", "opzioni", "intervallo"}
 
 
 def orologio_fisso(momento):
@@ -937,8 +937,7 @@ class TestMessaggi(unittest.TestCase):
                   "Categoria:      Cibo fuori / bevute\n"
                   "Sottocategoria: Ristorante\n"
                   "Descrizione:    Trattoria da Nino\n"
-                  "Conto:          BBVA\n"
-                  "Note:           —")
+                  "Conto:          BBVA")
         self.assertEqual(m, atteso)
         self.assertIn(atteso.removeprefix("Registrato.\n\n"),
                       self.messaggio("chiedi_riprova", {
@@ -970,11 +969,11 @@ class TestCli(ConBozza):
         self.scritte = []
 
         def finto_append_row(token, data, tipo, categoria, sottocategoria, importo,
-                             descrizione, conto, note):
+                             descrizione, conto):
             self.scritte.append({"data": data, "tipo": tipo, "categoria": categoria,
                                  "sottocategoria": sottocategoria, "importo": importo,
-                                 "descrizione": descrizione, "conto": conto, "note": note})
-            return "Transazioni 2026!A42:H42"
+                                 "descrizione": descrizione, "conto": conto})
+            return "Transazioni 2026!A42:G42"
 
         out, err, code = io.StringIO(), io.StringIO(), 0
         with mock.patch.object(sys, "argv", ["budget_sheets.py"] + list(argv)), \
@@ -1028,11 +1027,11 @@ class TestCli(ConBozza):
         payload, code, _ = self.esegui("append", "--risposta", "5")
         self.assertEqual(code, 0)
         self.assertEqual(payload["stato"], "scritto")
-        self.assertEqual(payload["intervallo"], "Transazioni 2026!A42:H42")
+        self.assertEqual(payload["intervallo"], "Transazioni 2026!A42:G42")
         self.assertEqual(self.scritte, [{
             "data": data, "tipo": "Uscita", "categoria": "Cibo fuori / bevute",
             "sottocategoria": "Ristorante", "importo": 30.0,
-            "descrizione": "Trattoria da Nino", "conto": "N26", "note": ""}])
+            "descrizione": "Trattoria da Nino", "conto": "N26"}])
         self.assertFalse(os.path.exists(self.bozza), "la bozza va cancellata dopo la scrittura")
 
     def test_una_data_fuori_anno_non_arriva_al_foglio_e_si_corregge(self):
@@ -1059,8 +1058,8 @@ class TestCli(ConBozza):
         self.assertEqual(payload["categoria"], "Supermercato")
 
     def test_la_descrizione_arriva_sul_foglio_senza_essere_ripassata(self):
-        """Prima descrizione e note scavalcavano la validazione: se chi chiamava
-        le perdeva, nessuno le richiedeva e la riga arrivava muta e sbagliata."""
+        """Prima la descrizione scavalcava la validazione: se chi chiamava
+        la perdeva, nessuno la richiedeva e la riga arrivava muta e sbagliata."""
         self.esegui("append", "--nuova", "--importo", "30", "--descrizione", "Trattoria da Nino")
         self.esegui("append", "--risposta", "3")
         self.esegui("append", "--risposta", "5")
@@ -1229,7 +1228,7 @@ class TestCli(ConBozza):
 
         def spia(*a, **kw):
             visto.append(bs.carica_bozza()["stato"])
-            return "Transazioni 2026!A42:H42"
+            return "Transazioni 2026!A42:G42"
 
         with mock.patch.object(bs, "append_row", side_effect=spia):
             with mock.patch.object(sys, "argv", ["budget_sheets.py", "append", *self.COMPLETA]), \
@@ -1346,7 +1345,7 @@ class TestGuardiaAnno(ConBozza):
 
         def finto_append_row(*args, **kw):
             scritte.append(args)
-            return "X!A1:H1"
+            return "X!A1:G1"
 
         with mock.patch.object(bs, "ANNO_BUDGET", self.ANNO_ROTTO), \
              mock.patch.object(bs, "get_access_token", return_value="token-finto"), \
@@ -1432,7 +1431,7 @@ class TestGuardiaConfigurazione(ConBozza):
 
         def finto_append_row(*args, **kw):
             scritte.append(args)
-            return "X!A1:H1"
+            return "X!A1:G1"
 
         with mock.patch.object(bs, "GOOGLE_SPREADSHEET_ID", foglio), \
              mock.patch.object(bs, "get_access_token", return_value="token-finto"), \
@@ -1655,32 +1654,32 @@ class TestAppendRow(unittest.TestCase):
     def esegui(self, risposta, **kw):
         argomenti = dict(data="01/09/2026", tipo="Uscita", categoria="Cibo fuori / bevute",
                          sottocategoria="Ristorante", importo=30.0,
-                         descrizione="Trattoria da Nino", conto="BBVA", note="")
+                         descrizione="Trattoria da Nino", conto="BBVA")
         argomenti.update(kw)
         with mock.patch("urllib.request.urlopen", return_value=_Risposta(risposta)) as m:
             esito = bs.append_row("t", **argomenti)
         return esito, m.call_args[0][0]
 
     def test_riga_nellordine_delle_colonne_del_foglio(self):
-        _, richiesta = self.esegui({"updates": {"updatedRange": "X!A1:H1"}})
+        _, richiesta = self.esegui({"updates": {"updatedRange": "X!A1:G1"}})
         self.assertEqual(
             json.loads(richiesta.data)["values"],
             [["01/09/2026", "Uscita", "Cibo fuori / bevute", "Ristorante", 30.0,
-              "Trattoria da Nino", "BBVA", ""]],
+              "Trattoria da Nino", "BBVA"]],
         )
 
     def test_url_punta_al_foglio_configurato(self):
-        _, richiesta = self.esegui({"updates": {"updatedRange": "X!A1:H1"}})
+        _, richiesta = self.esegui({"updates": {"updatedRange": "X!A1:G1"}})
         url = richiesta.full_url
         self.assertIn(urllib.parse.quote(bs.GOOGLE_SHEET_NAME), url)
         self.assertIn(bs.GOOGLE_SPREADSHEET_ID, url)
-        self.assertIn("!A:H:append", url)
+        self.assertIn("!A:G:append", url)
         self.assertIn("valueInputOption=USER_ENTERED", url)
         self.assertIn("insertDataOption=INSERT_ROWS", url)
 
     def test_restituisce_lintervallo_aggiornato(self):
-        esito, _ = self.esegui({"updates": {"updatedRange": "Transazioni 2026!A42:H42"}})
-        self.assertEqual(esito, "Transazioni 2026!A42:H42")
+        esito, _ = self.esegui({"updates": {"updatedRange": "Transazioni 2026!A42:G42"}})
+        self.assertEqual(esito, "Transazioni 2026!A42:G42")
 
     def test_risposta_senza_intervallo(self):
         esito, _ = self.esegui({})

@@ -90,7 +90,7 @@ e per questo esiste un test che verifica che **nessun nome di categoria compaia 
 
 **b. I messaggi sono battute complete, non frammenti.** «Riprovo?» da solo non è una frase
 che si possa ripetere, e chi la riceve fa la cosa ragionevole: la riscrive. Ogni messaggio
-composto da [`componi_messaggio()`](budget_sheets.py#L855) è autosufficiente — elenco
+composto da [`componi_messaggio()`](budget_sheets.py#L854) è autosufficiente — elenco
 numerato e riepilogo già dentro — così chi lo riceve ha **esattamente una cosa da stampare**,
 e stamparla è la strada facile.
 
@@ -247,7 +247,7 @@ L'unica cosa che il modello legge a ogni turno. Contiene:
   versamento, cita esplicitamente le foto di scontrini, dice «anche se il messaggio è breve
   tipo "benzina 50"», e chiude con «richiamalo a ogni turno finché la transazione non è
   chiusa: è lui a condurre il dialogo e a ricordarsi i campi già raccolti».
-- **`REGISTRA_TRANSAZIONE`** — lo schema JSON dei nove parametri. Nessuno è `required`.
+- **`REGISTRA_TRANSAZIONE`** — lo schema JSON degli otto parametri. Nessuno è `required`.
 - **`schema(conti)`** — lo schema che si registra davvero: mette i `CONTI` dell'istanza
   nell'`enum` di `conto`, o toglie il parametro se non ce ne sono.
 - **`CAMPI_TOOL`** — la tupla dei parametri che l'handler gira allo script.
@@ -263,7 +263,6 @@ I parametri, e cosa insegnano al modello:
 | `sottocategoria` | «come la categoria» |
 | `descrizione` | sintetica; se il messaggio non dice niente, vuota; **non chiederla mai** |
 | `conto` | uno dei valori dell'`enum`, solo se il messaggio lo nomina; altrimenti si omette. **Non dedurlo e non chiederlo mai** |
-| `note` | sempre stringa vuota |
 | `annulla` | true solo se l'utente lascia perdere |
 
 > **`nuova` non è un parametro, e non è una dimenticanza.** Decidere se il turno apre una
@@ -346,7 +345,7 @@ si registra dopo averla fatta; «domani» è quasi sempre un errore di battitura
 **Anno del budget: due guardie, non una.** Il foglio tiene un anno solo, e il vincolo si
 applica in due punti che guardano cose diverse e non vanno confusi.
 
-`_nell_anno()` ([`:467`](budget_sheets.py#L467)) è la regola su **una data**, e vive dentro
+`_nell_anno()` ([`:466`](budget_sheets.py#L466)) è la regola su **una data**, e vive dentro
 `normalizza()` insieme agli altri campi. Sta lì e non dentro `validate_data()` di proposito:
 quella è un predicato di **formato**, e il formato di `10/09/2025` è ineccepibile —
 `validate_data("31/12/1999")` è e resta `True`. Tenerle separate è ciò che permette al
@@ -383,7 +382,7 @@ che deve averne uno esplicito.
 
 #### ⚠️ Vincoli di formato
 
-`leggi_tassonomia()` ([`budget_sheets.py:298`](budget_sheets.py#L298)) è un **parser a
+`leggi_tassonomia()` ([`budget_sheets.py:297`](budget_sheets.py#L297)) è un **parser a
 espressioni regolari riga per riga, non PyYAML**, perché sul server non si possono
 installare pacchetti. Di conseguenza l'indentazione è semanticamente carica:
 
@@ -453,7 +452,7 @@ testo mostrato all'utente perché non è lui a scriverlo.
 
 ### Le quattro funzioni che contano
 
-#### `risolvi_risposta(stato, testo)` — [`:811`](budget_sheets.py#L811)
+#### `risolvi_risposta(stato, testo)` — [`:810`](budget_sheets.py#L810)
 
 **Il cuore del sistema.** Lo script sa che domanda ha fatto, quindi sa a quale campo
 appartiene la risposta:
@@ -469,7 +468,7 @@ stato ritorna `{}`: anche per `chiedi_riprova`, il cui sì/no non riempie un cam
 
 Questo è l'instradamento che prima toccava al modello, ed è dove sbagliava.
 
-#### `unisci(campi, nuovi)` — [`:735`](budget_sheets.py#L735)
+#### `unisci(campi, nuovi)` — [`:734`](budget_sheets.py#L734)
 
 Fonde i campi nuovi nella bozza, ignorando i `None`. Tre regole:
 
@@ -484,7 +483,7 @@ Fonde i campi nuovi nella bozza, ignorando i `None`. Tre regole:
 3. **Un conto vuoto o sconosciuto non sovrascrive quello già detto.** Il conto non si chiede
    mai: perderlo lo riporterebbe al predefinito senza che nessuno se ne accorga.
 
-#### `normalizza(campi)` — [`:757`](budget_sheets.py#L757)
+#### `normalizza(campi)` — [`:756`](budget_sheets.py#L756)
 
 Valida in **ordine fisso** e ritorna il **primo** problema trovato:
 
@@ -515,7 +514,7 @@ Due comportamenti derivati dalla tassonomia, non dal chiamante:
 - se il tipo non è ricavabile (`entrambi` senza tipo sulla sottocategoria), lo stato è
   `errore_tassonomia`: è un errore di configurazione, non una domanda.
 
-#### `componi_messaggio(stato, campi, ...)` — [`:855`](budget_sheets.py#L855)
+#### `componi_messaggio(stato, campi, ...)` — [`:854`](budget_sheets.py#L854)
 
 Un ramo per stato, e ogni ramo ritorna il **testo intero** da mostrare, con elenco numerato
 o riepilogo già dentro. `_elenco()` numera con **l'id della tassonomia, non con la
@@ -646,35 +645,34 @@ transform_llm_output → la risposta finale È il testo di componi_messaggio()
     "categoria": "Auto / Moto",      // nome canonico dalla tassonomia
     "sottocategoria": "",
     "descrizione": "Benzina Esso",
-    "conto": "N26",                  // "" solo se CONTI non è configurata
-    "note": ""
+    "conto": "N26"                   // "" solo se CONTI non è configurata
   }
 }
 ```
 
-`CAMPI` (i sette campi persistiti) è definito a [`:189`](budget_sheets.py#L189). Nota che
+`CAMPI` (i sei campi persistiti) è definito a [`:189`](budget_sheets.py#L189). Nota che
 `tipo` **non** è un campo persistito: si ricava a ogni turno dalla tassonomia con
 `tipo_di()`. È l'unica scelta che garantisce che una correzione della tassonomia si applichi
 anche a una bozza aperta.
 
 ### Il payload di un turno
 
-`_emetti()` produce sempre le stesse dodici chiavi, sempre lo stato completo: `stato`,
+`_emetti()` produce sempre le stesse undici chiavi, sempre lo stato completo: `stato`,
 `messaggio`, `data`, `importo`, `categoria`, `sottocategoria`, `tipo`, `descrizione`,
-`conto`, `note`, `opzioni`, `intervallo`.
+`conto`, `opzioni`, `intervallo`.
 
 Di queste, **l'handler ne gira al modello solo due**: `stato` e `messaggio`. Le altre
 esistono per la CLI, i test e la diagnostica.
 
 ### La riga sul foglio
 
-`append_row()` scrive otto colonne in `A:H` del foglio `GOOGLE_SHEET_NAME` (oggi
+`append_row()` scrive sette colonne in `A:G` del foglio `GOOGLE_SHEET_NAME` (oggi
 `Transazioni 2026`):
 
-| A | B | C | D | E | F | G | H |
-|---|---|---|---|---|---|---|---|
-| data | tipo | categoria | sottocategoria | importo | descrizione | conto | note |
-| `18/09/2026` | `Uscita` | `Auto / Moto` | `Benzina` | `50.0` (float) | `Benzina Esso` | `N26` | `` |
+| A | B | C | D | E | F | G |
+|---|---|---|---|---|---|---|
+| data | tipo | categoria | sottocategoria | importo | descrizione | conto |
+| `18/09/2026` | `Uscita` | `Auto / Moto` | `Benzina` | `50.0` (float) | `Benzina Esso` | `N26` |
 
 `valueInputOption=USER_ENTERED`, `insertDataOption=INSERT_ROWS`.
 
@@ -684,7 +682,7 @@ esistono per la CLI, i test e la diagnostica.
 
 ### Il lock
 
-`_bozza_lock()` ([`:620`](budget_sheets.py#L620)) è un `flock` esclusivo su
+`_bozza_lock()` ([`:619`](budget_sheets.py#L619)) è un `flock` esclusivo su
 `<BOZZA_FILE>.lock`, esposto come context manager. Serializza il ciclo
 **leggi → fondi → scrivi**: senza, due invocazioni ravvicinate leggono la stessa bozza e la
 seconda scrittura perde il campo della prima.
@@ -1020,13 +1018,13 @@ dire come si comporta *quel* modello.
   «Descrizione» farebbe fallire il test per collisione con il testo dello schema.
 
 > ⚠️ **`_TASSONOMIA_CACHE` è globale di processo e non viene mai invalidata**
-> ([`:295`](budget_sheets.py#L295)). Dopo aver modificato `tassonomia.yaml` sul server serve
+> ([`:294`](budget_sheets.py#L294)). Dopo aver modificato `tassonomia.yaml` sul server serve
 > un ricaricamento del plugin (o un riavvio del processo Hermes) perché la modifica abbia
 > effetto. Da CLI non si nota, perché ogni invocazione è un processo nuovo.
 
 ### 13.2 Cambiare un messaggio mostrato all'utente
 
-Unico posto: [`componi_messaggio()`](budget_sheets.py#L855). Non esistono copie altrove — è
+Unico posto: [`componi_messaggio()`](budget_sheets.py#L854). Non esistono copie altrove — è
 l'invariante I2. Controlla però le asserzioni letterali in `test_budget_sheets.py` e in
 [`eval_smemorato.py:197-205`](tests/eval_smemorato.py#L197-L205), che legge il testo mostrato
 per trovarci dentro il numero da digitare. `casi_eval.json` invece non contiene testo di
@@ -1040,7 +1038,7 @@ Tocca cinque punti, in quest'ordine:
 2. `CAMPI_TOOL` + `properties` in [`schemas.py`](schemas.py) — se il modello deve estrarlo;
 3. `normalizza()` — se serve validazione e una domanda dedicata (nuovo stato `chiedi_*`);
 4. `risolvi_risposta()` — la mappa stato→campo;
-5. `ETICHETTE` ([`:831`](budget_sheets.py#L831)) e `append_row()` — riepilogo e colonna.
+5. `ETICHETTE` ([`:830`](budget_sheets.py#L830)) e `append_row()` — riepilogo e colonna.
 
 Se aggiungi uno stato `chiedi_*`, aggiungi anche il ramo in `componi_messaggio()`: il
 fallback ritorna `dettaglio`, cioè stringa vuota, e l'utente vedrebbe un messaggio vuoto.
@@ -1052,7 +1050,7 @@ crea ciascuna sul proprio. Non serve una release.
 
 **L'ordine conta: prima la scheda sul foglio, poi l'anno.** Finché l'anno civile e
 `ANNO_BUDGET` non combaciano, `anno_disallineato()`
-([`:486`](budget_sheets.py#L486)) blocca ogni turno con lo stato `errore_anno` e il plugin
+([`:485`](budget_sheets.py#L485)) blocca ogni turno con lo stato `errore_anno` e il plugin
 non registra niente — lo dice nominando entrambi gli anni. È deliberato: la scheda del nuovo
 anno potrebbe non esistere ancora, e scrivere comunque su quella vecchia è peggio di un
 errore. L'unica cosa che resta possibile è `annulla`, perché chi ha un dialogo a metà deve
@@ -1101,8 +1099,8 @@ proprio perché misura il modello vero.
 `in_dialogo()` è definito come `stato_corrente().startswith("chiedi_")`. Lo stato
 `scrittura_in_corso` non inizia per `chiedi_`, quindi `in_dialogo()` ritorna `False`,
 quindi `forza_instradamento` imposta `nuova=True`, quindi `_turno` esegue `cancella_bozza()`
-alla [riga 1092](budget_sheets.py#L1092) — **cancellando il marcatore prima di leggerlo** alla
-[riga 1095](budget_sheets.py#L1095).
+alla [riga 1089](budget_sheets.py#L1089) — **cancellando il marcatore prima di leggerlo** alla
+[riga 1092](budget_sheets.py#L1092).
 
 La guardia scatta solo da CLI, invocata senza `--nuova`.
 
@@ -1110,10 +1108,10 @@ La guardia scatta solo da CLI, invocata senza `--nuova`.
 
 1. il turno 2 apre una transazione nuova a campi vuoti e comincia a chiedere;
 2. quando il turno 1 completa la scrittura, esegue `cancella_bozza()` alla
-   [riga 1180](budget_sheets.py#L1180) e **cancella la bozza del turno 2**;
+   [riga 1177](budget_sheets.py#L1177) e **cancella la bozza del turno 2**;
 3. l'utente risponde alla domanda del turno 2 e riceve `bozza_assente`.
 
-**Dove intervenire:** `in_dialogo()` ([`:1045`](budget_sheets.py#L1045)) — far sì che consideri
+**Dove intervenire:** `in_dialogo()` ([`:1043`](budget_sheets.py#L1043)) — far sì che consideri
 anche `scrittura_in_corso` come «dialogo in corso» — oppure spostare la guardia della riga
 1050 prima del `if nuova` della riga 1046.
 
@@ -1126,7 +1124,7 @@ una bozza scaduta la **cancella già lì** e ritorna la stringa `"scaduta"`. Qua
 esegue, il file non c'è più: `carica_bozza()` ritorna `None` e lo stato emesso è
 `bozza_assente`.
 
-Oggi è innocuo perché [`componi_messaggio:911`](budget_sheets.py#L911) rende i due stati con
+Oggi è innocuo perché [`componi_messaggio:910`](budget_sheets.py#L910) rende i due stati con
 lo stesso testo. Ma se un giorno si volesse dire «la transazione di prima è scaduta» invece
 di «non sto registrando niente», non basterebbe cambiare quel ramo.
 
@@ -1155,7 +1153,7 @@ potrebbero scambiarsi il messaggio.
 
 | Dove | Cosa |
 |---|---|
-| [`budget_sheets.py:1194`](budget_sheets.py#L1194) | l'help di `--categoria` dice `references/tassonomia.yaml`: quella cartella non esiste più |
+| [`budget_sheets.py:1191`](budget_sheets.py#L1191) | l'help di `--categoria` dice `references/tassonomia.yaml`: quella cartella non esiste più |
 | [`tests/eval_modello.py:80`](tests/eval_modello.py#L80) | stessa etichetta stantia nel prompt dell'eval |
 | [`tests/eval_protocollo.py:29`](tests/eval_protocollo.py#L29) | importa `TASSONOMIA` e non lo usa |
 | [`tests/casi_eval.json:8`](tests/casi_eval.json#L8) | un commento cita ancora `SKILL.md`, rimossa in `5eb3258` |
@@ -1164,7 +1162,7 @@ potrebbero scambiarsi il messaggio.
 ### 14.6 Interfaccia legacy a tipi misti
 
 I wrapper `validate_categoria`, `validate_sottocategoria`, `find_categoria_by_id`,
-`find_sottocategoria_by_id` ([`:401-445`](budget_sheets.py#L401-L445)) ritornano `False` in
+`find_sottocategoria_by_id` ([`:400-444`](budget_sheets.py#L400-L444)) ritornano `False` in
 caso di fallimento e una stringa (a volte `""`, che è falsy) in caso di successo. Sono
 l'interfaccia storica, usata solo dai test; il codice di produzione usa
 `trova_categoria`/`trova_sottocategoria`, che ritornano `None` o il dizionario. Non

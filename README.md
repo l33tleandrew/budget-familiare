@@ -87,8 +87,8 @@ Si può anche riusare il client di un'altra istanza: identifica l'app, non la fa
 > production»).
 
 **2. Il foglio.** Nell'account della famiglia, un foglio con una scheda
-`Transazioni <anno>` (es. `Transazioni 2026`). Il plugin scrive otto colonne, da A a H:
-data, tipo, categoria, sottocategoria, importo, descrizione, conto, note. Conviene metterle
+`Transazioni <anno>` (es. `Transazioni 2026`). Il plugin scrive sette colonne, da A a G:
+data, tipo, categoria, sottocategoria, importo, descrizione, conto. Conviene metterle
 come intestazioni in riga 1. L'id è nell'URL: `https://docs.google.com/spreadsheets/d/<ID>/edit`.
 
 **3. Il plugin.**

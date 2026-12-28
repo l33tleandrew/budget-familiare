@@ -34,7 +34,7 @@ import budget_sheets as bs  # noqa: E402
 CASI_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "casi_eval.json")
 OGGI = datetime.now().strftime("%d/%m/%Y")
 MAX_GIRI = 10
-INTERVALLO_FINTO = "Transazioni 2026!A99:H99"
+INTERVALLO_FINTO = "Transazioni 2026!A99:G99"
 
 CAMPI_ESTRAIBILI = ("data", "importo", "categoria", "sottocategoria", "descrizione",
                     "conto")
@@ -91,10 +91,10 @@ def chiama_script(argv, scritte):
     """Un giro di `budget_sheets.py append`, senza rete e senza scrittura vera."""
 
     def finto_append_row(token, data, tipo, categoria, sottocategoria, importo,
-                         descrizione, conto, note):
+                         descrizione, conto):
         scritte.append({"data": data, "tipo": tipo, "categoria": categoria,
                         "sottocategoria": sottocategoria, "importo": importo,
-                        "descrizione": descrizione, "conto": conto, "note": note})
+                        "descrizione": descrizione, "conto": conto})
         return INTERVALLO_FINTO
 
     out, err, code = io.StringIO(), io.StringIO(), 0
@@ -222,7 +222,6 @@ class VerificaCaso(unittest.TestCase):
             self.assertEqual(r["riga"]["descrizione"],
                              caso["interpretazione"].get("descrizione", ""),
                              "la descrizione deve arrivare intatta dal messaggio")
-        self.assertEqual(r["riga"]["note"], "", "le note restano sempre vuote")
 
     def verifica_amnesia(self, numero, argv):
         """Dopo il primo giro non deve passare altro che la risposta: ogni flag
