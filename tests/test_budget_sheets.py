@@ -33,7 +33,7 @@ import budget_sheets as bs  # noqa: E402
 
 OGGI = datetime.now().strftime("%d/%m/%Y")
 CHIAVI = {"stato", "messaggio", "data", "importo", "categoria", "sottocategoria",
-          "tipo", "descrizione", "note", "opzioni", "intervallo"}
+          "tipo", "descrizione", "conto", "note", "opzioni", "intervallo"}
 
 
 def orologio_fisso(momento):
@@ -88,8 +88,10 @@ class TestConfigurazione(unittest.TestCase):
         shutil.copy(SCRIPT, dove)
         return dove
 
-    def importa(self, ambiente=None, dotenv=None, da=SCRIPTS):
-        """[GOOGLE_SPREADSHEET_ID, ANNO_BUDGET, PROFILE_DIR, TOKEN_FILE] da un import pulito.
+    COSTANTI = ("GOOGLE_SPREADSHEET_ID", "ANNO_BUDGET", "PROFILE_DIR", "TOKEN_FILE")
+
+    def importa(self, ambiente=None, dotenv=None, da=SCRIPTS, costanti=COSTANTI):
+        """I valori di `costanti`, nell'ordine, da un import pulito.
 
         Lo script si importa dalla cartella `da`, nel profilo self.profilo
         imposto con BUDGET_PROFILE_DIR. Un None in `ambiente` toglie la variabile.
@@ -97,14 +99,14 @@ class TestConfigurazione(unittest.TestCase):
         if dotenv is not None:
             with open(os.path.join(self.profilo, ".env"), "w") as f:
                 f.write(dotenv)
-        env = {k: v for k, v in os.environ.items() if k not in bs.CONFIGURAZIONE}
+        env = {k: v for k, v in os.environ.items() if k not in (*bs.CONFIGURAZIONE, "CONTI")}
         env["BUDGET_PROFILE_DIR"] = self.profilo
         env.update(ambiente or {})
         env = {k: v for k, v in env.items() if v is not None}
         r = subprocess.run(
             [sys.executable, "-c",
-             "import json, budget_sheets as b; print(json.dumps("
-             "[b.GOOGLE_SPREADSHEET_ID, b.ANNO_BUDGET, b.PROFILE_DIR, b.TOKEN_FILE]))"],
+             "import json, sys, budget_sheets as b; "
+             "print(json.dumps([getattr(b, nome) for nome in sys.argv[1:]]))", *costanti],
             capture_output=True, text=True, cwd=da, env=env)
         self.assertEqual(r.returncode, 0, f"l'import non deve fallire:\n{r.stderr}")
         return json.loads(r.stdout)
@@ -169,6 +171,15 @@ class TestConfigurazione(unittest.TestCase):
             ambiente={"GOOGLE_SPREADSHEET_ID": ""},
             dotenv="GOOGLE_SPREADSHEET_ID=id-dal-file\n")
         self.assertEqual(foglio, "id-dal-file")
+
+    def test_i_conti_si_leggono_dal_env_del_profilo(self):
+        conti, = self.importa(dotenv="CONTI=Carta Rossi, contanti\n", costanti=("CONTI",))
+        self.assertEqual(conti, ["Carta Rossi", "contanti"])
+
+    def test_senza_conti_configurati_l_elenco_e_vuoto(self):
+        """Un default nel sorgente sarebbero i conti di un'altra famiglia."""
+        conti, = self.importa(costanti=("CONTI",))
+        self.assertEqual(conti, [])
 
     def test_un_anno_storto_non_fa_fallire_l_import(self):
         """Un import fallito lascia Hermes senza il tool, e a "benzina 50"
@@ -632,6 +643,61 @@ class TestUnisci(unittest.TestCase):
     def test_chiavi_sconosciute_ignorate(self):
         self.assertNotIn("tipo", bs.unisci(bs.campi_vuoti(), {"tipo": "Uscita"}))
 
+    def test_un_conto_vuoto_o_ignoto_non_cancella_quello_gia_detto(self):
+        campi = dict(bs.campi_vuoti(), conto="BBVA")
+        for valore in (None, "", "carta"):
+            with self.subTest(valore=valore):
+                self.assertEqual(bs.unisci(campi, {"conto": valore})["conto"], "BBVA")
+        self.assertEqual(bs.unisci(campi, {"conto": "contanti"})["conto"], "contanti")
+
+
+class TestConto(unittest.TestCase):
+
+    def test_si_riconosce_e_si_scrive_come_sul_foglio(self):
+        for scritto, atteso in (("N26", "N26"), ("n26", "N26"), ("bbva", "BBVA"),
+                                ("Contanti", "contanti"), ("in contanti", "contanti"),
+                                ("carta BBVA", "BBVA")):
+            with self.subTest(scritto=scritto):
+                self.assertEqual(bs.trova_conto(scritto), atteso)
+
+    def test_il_resto_non_e_un_conto(self):
+        for valore in (None, "", "carta", "N260", "BBVA o contanti", 5):
+            with self.subTest(valore=valore):
+                self.assertEqual(bs.trova_conto(valore), "")
+
+    def test_nomi_di_piu_parole_e_nomi_contenuti_in_altri(self):
+        with mock.patch.object(bs, "CONTI", ("Carta", "Carta Rossi", "Conto (cointestato)")):
+            for scritto, atteso in (("con carta rossi", "Carta Rossi"), ("carta", "Carta"),
+                                    ("conto (cointestato)", "Conto (cointestato)")):
+                with self.subTest(scritto=scritto):
+                    self.assertEqual(bs.trova_conto(scritto), atteso)
+
+    def test_senza_conti_configurati_resta_vuoto(self):
+        with mock.patch.object(bs, "CONTI", ()):
+            campi, stato, _ = bs.normalizza(dict(
+                bs.campi_vuoti(), importo="30", categoria="Supermercato", conto="BBVA"))
+        self.assertIsNone(stato, "CONTI e' facoltativa: la riga si scrive lo stesso")
+        self.assertEqual(campi["conto"], "")
+
+    def test_il_predefinito_e_il_primo(self):
+        with mock.patch.object(bs, "CONTI", ("contanti", "N26")):
+            self.assertEqual(bs.normalizza(bs.campi_vuoti())[0]["conto"], "contanti")
+
+    def test_l_elenco_si_legge_separato_da_virgole(self):
+        for valore, atteso in (("N26,BBVA,contanti", ("N26", "BBVA", "contanti")),
+                               (" N26 , Carta  Rossi,, n26", ("N26", "Carta Rossi")),
+                               ("", ()), (" , ", ())):
+            with self.subTest(valore=valore):
+                self.assertEqual(bs._conti(valore), atteso)
+
+    def test_senza_un_conto_riconosciuto_vale_il_predefinito(self):
+        for valore in ("", "carta"):
+            with self.subTest(valore=valore):
+                campi, stato, _ = bs.normalizza(dict(
+                    bs.campi_vuoti(), importo="30", categoria="Supermercato", conto=valore))
+                self.assertIsNone(stato, "il conto non si chiede mai")
+                self.assertEqual(campi["conto"], "N26")
+
 
 class TestNormalizza(unittest.TestCase):
 
@@ -862,7 +928,8 @@ class TestMessaggi(unittest.TestCase):
     def test_riepilogo_completo_dentro_il_messaggio(self):
         m = self.messaggio("scritto", {
             "importo": 30.0, "data": "01/09/2026", "categoria": "Cibo fuori / bevute",
-            "sottocategoria": "Ristorante", "descrizione": "Trattoria da Nino"}, tipo="Uscita")
+            "sottocategoria": "Ristorante", "descrizione": "Trattoria da Nino",
+            "conto": "BBVA"}, tipo="Uscita")
         atteso = ("Registrato.\n\n"
                   "Importo:        30.00 €\n"
                   "Data:           01/09/2026\n"
@@ -870,13 +937,15 @@ class TestMessaggi(unittest.TestCase):
                   "Categoria:      Cibo fuori / bevute\n"
                   "Sottocategoria: Ristorante\n"
                   "Descrizione:    Trattoria da Nino\n"
+                  "Conto:          BBVA\n"
                   "Note:           —")
         self.assertEqual(m, atteso)
         self.assertIn(atteso.removeprefix("Registrato.\n\n"),
                       self.messaggio("chiedi_riprova", {
                           "importo": 30.0, "data": "01/09/2026",
                           "categoria": "Cibo fuori / bevute", "sottocategoria": "Ristorante",
-                          "descrizione": "Trattoria da Nino"}, tipo="Uscita"))
+                          "descrizione": "Trattoria da Nino", "conto": "BBVA"},
+                          tipo="Uscita"))
 
     def test_valore_rifiutato_citato(self):
         self.assertIn("«30 €»", self.messaggio("chiedi_importo", rifiutato="30 €"))
@@ -900,11 +969,12 @@ class TestCli(ConBozza):
         """Un giro di main(), senza rete. Restituisce (payload, exit, stderr)."""
         self.scritte = []
 
-        def finto_append_row(token, data, tipo, categoria, sottocategoria, importo, descrizione, note):
+        def finto_append_row(token, data, tipo, categoria, sottocategoria, importo,
+                             descrizione, conto, note):
             self.scritte.append({"data": data, "tipo": tipo, "categoria": categoria,
                                  "sottocategoria": sottocategoria, "importo": importo,
-                                 "descrizione": descrizione, "note": note})
-            return "Transazioni 2026!A42:G42"
+                                 "descrizione": descrizione, "conto": conto, "note": note})
+            return "Transazioni 2026!A42:H42"
 
         out, err, code = io.StringIO(), io.StringIO(), 0
         with mock.patch.object(sys, "argv", ["budget_sheets.py"] + list(argv)), \
@@ -958,11 +1028,11 @@ class TestCli(ConBozza):
         payload, code, _ = self.esegui("append", "--risposta", "5")
         self.assertEqual(code, 0)
         self.assertEqual(payload["stato"], "scritto")
-        self.assertEqual(payload["intervallo"], "Transazioni 2026!A42:G42")
+        self.assertEqual(payload["intervallo"], "Transazioni 2026!A42:H42")
         self.assertEqual(self.scritte, [{
             "data": data, "tipo": "Uscita", "categoria": "Cibo fuori / bevute",
             "sottocategoria": "Ristorante", "importo": 30.0,
-            "descrizione": "Trattoria da Nino", "note": ""}])
+            "descrizione": "Trattoria da Nino", "conto": "N26", "note": ""}])
         self.assertFalse(os.path.exists(self.bozza), "la bozza va cancellata dopo la scrittura")
 
     def test_una_data_fuori_anno_non_arriva_al_foglio_e_si_corregge(self):
@@ -995,6 +1065,12 @@ class TestCli(ConBozza):
         self.esegui("append", "--risposta", "3")
         self.esegui("append", "--risposta", "5")
         self.assertEqual(self.scritte[0]["descrizione"], "Trattoria da Nino")
+
+    def test_il_conto_del_primo_messaggio_arriva_sul_foglio(self):
+        self.esegui("append", "--nuova", "--importo", "30", "--conto", "bbva")
+        payload, _, _ = self.esegui("append", "--risposta", "2")
+        self.assertEqual(payload["conto"], "BBVA")
+        self.assertEqual(self.scritte[0]["conto"], "BBVA")
 
     def test_la_categoria_senza_sottocategorie_chiude_e_scrive(self):
         self.esegui("append", "--nuova", "--importo", "30")
@@ -1153,7 +1229,7 @@ class TestCli(ConBozza):
 
         def spia(*a, **kw):
             visto.append(bs.carica_bozza()["stato"])
-            return "Transazioni 2026!A42:G42"
+            return "Transazioni 2026!A42:H42"
 
         with mock.patch.object(bs, "append_row", side_effect=spia):
             with mock.patch.object(sys, "argv", ["budget_sheets.py", "append", *self.COMPLETA]), \
@@ -1270,7 +1346,7 @@ class TestGuardiaAnno(ConBozza):
 
         def finto_append_row(*args, **kw):
             scritte.append(args)
-            return "X!A1:G1"
+            return "X!A1:H1"
 
         with mock.patch.object(bs, "ANNO_BUDGET", self.ANNO_ROTTO), \
              mock.patch.object(bs, "get_access_token", return_value="token-finto"), \
@@ -1356,7 +1432,7 @@ class TestGuardiaConfigurazione(ConBozza):
 
         def finto_append_row(*args, **kw):
             scritte.append(args)
-            return "X!A1:G1"
+            return "X!A1:H1"
 
         with mock.patch.object(bs, "GOOGLE_SPREADSHEET_ID", foglio), \
              mock.patch.object(bs, "get_access_token", return_value="token-finto"), \
@@ -1579,32 +1655,32 @@ class TestAppendRow(unittest.TestCase):
     def esegui(self, risposta, **kw):
         argomenti = dict(data="01/09/2026", tipo="Uscita", categoria="Cibo fuori / bevute",
                          sottocategoria="Ristorante", importo=30.0,
-                         descrizione="Trattoria da Nino", note="")
+                         descrizione="Trattoria da Nino", conto="BBVA", note="")
         argomenti.update(kw)
         with mock.patch("urllib.request.urlopen", return_value=_Risposta(risposta)) as m:
             esito = bs.append_row("t", **argomenti)
         return esito, m.call_args[0][0]
 
     def test_riga_nellordine_delle_colonne_del_foglio(self):
-        _, richiesta = self.esegui({"updates": {"updatedRange": "X!A1:G1"}})
+        _, richiesta = self.esegui({"updates": {"updatedRange": "X!A1:H1"}})
         self.assertEqual(
             json.loads(richiesta.data)["values"],
             [["01/09/2026", "Uscita", "Cibo fuori / bevute", "Ristorante", 30.0,
-              "Trattoria da Nino", ""]],
+              "Trattoria da Nino", "BBVA", ""]],
         )
 
     def test_url_punta_al_foglio_configurato(self):
-        _, richiesta = self.esegui({"updates": {"updatedRange": "X!A1:G1"}})
+        _, richiesta = self.esegui({"updates": {"updatedRange": "X!A1:H1"}})
         url = richiesta.full_url
         self.assertIn(urllib.parse.quote(bs.GOOGLE_SHEET_NAME), url)
         self.assertIn(bs.GOOGLE_SPREADSHEET_ID, url)
-        self.assertIn("!A:G:append", url)
+        self.assertIn("!A:H:append", url)
         self.assertIn("valueInputOption=USER_ENTERED", url)
         self.assertIn("insertDataOption=INSERT_ROWS", url)
 
     def test_restituisce_lintervallo_aggiornato(self):
-        esito, _ = self.esegui({"updates": {"updatedRange": "Transazioni 2026!A42:G42"}})
-        self.assertEqual(esito, "Transazioni 2026!A42:G42")
+        esito, _ = self.esegui({"updates": {"updatedRange": "Transazioni 2026!A42:H42"}})
+        self.assertEqual(esito, "Transazioni 2026!A42:H42")
 
     def test_risposta_senza_intervallo(self):
         esito, _ = self.esegui({})

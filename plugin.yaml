@@ -27,9 +27,11 @@ requires_env:
   - name: ANNO_BUDGET
     description: "Anno del budget, es. 2026: la scheda «Transazioni <anno>» deve esistere"
 
-# Per default la scheda si chiama «Transazioni <ANNO_BUDGET>».
+# Per default la scheda si chiama «Transazioni <ANNO_BUDGET>». CONTI e' l'elenco dei
+# conti separati da virgola, col predefinito per primo; senza, la colonna resta vuota.
 optional_env:
   - GOOGLE_SHEET_NAME
+  - CONTI
 
 # Niente `capabilities`: non si fa override di tool ne' del modello, quindi
 # all'installazione non c'e' nessun consenso da chiedere.

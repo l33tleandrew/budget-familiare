@@ -10,10 +10,10 @@ che la skill sbagliava davvero. Tre livelli, sugli stessi casi:
                   campi gia' raccolti".
 
   amnesia_totale  il primo giro porta solo --nuova --importo: data, categoria,
-                  sottocategoria e descrizione vengono buttate via. Lo script
-                  deve condurre il dialogo dal nulla e arrivare alla stessa riga
-                  (la descrizione no: quella e' persa per davvero, ed e' giusto
-                  che si veda).
+                  sottocategoria, descrizione e conto vengono buttati via. Lo
+                  script deve condurre il dialogo dal nulla e arrivare alla
+                  stessa riga (descrizione e conto no: quelli sono persi per
+                  davvero, ed e' giusto che si veda).
 
   pappagallo      il sintomo "non mostra il messaggio esatto". All'utente finto
                   si passa SOLO payload["messaggio"]: se il numero da digitare
@@ -153,9 +153,10 @@ class RecuperaDalDialogo(unittest.TestCase):
     """Quello che lo script sa recuperare da solo, e quello che no.
 
     Categoria, sottocategoria, importo e tipo si recuperano: lo script li chiede.
-    Data e descrizione no, e non c'e' niente da rimproverargli — nessuno gliele
-    ha dette e non puo' inventarle. La data ricade su oggi, la descrizione resta
-    vuota: e' giusto che si veda a occhio nudo invece di essere saltato.
+    Data, descrizione e conto no, e non c'e' niente da rimproverargli — nessuno
+    glieli ha detti e non puo' inventarli. La data ricade su oggi, il conto sul
+    predefinito, la descrizione resta vuota: e' giusto che si veda a occhio nudo
+    invece di essere saltato.
     """
 
     modello = None
@@ -164,12 +165,14 @@ class RecuperaDalDialogo(unittest.TestCase):
     def verifica(self, caso):
         r = esegui_con_utente(caso, self.modello(), self.solo_messaggio)
         for campo, valore in caso["riga_attesa"].items():
-            if campo == "data":
-                continue  # buttata via al primo giro: si veda sotto
+            if campo in ("data", "conto"):
+                continue  # buttati via al primo giro: si veda sotto
             with self.subTest(campo=campo):
                 self.assertEqual(r["riga"][campo], valore)
         self.assertEqual(r["riga"]["data"], OGGI,
                          "senza data estratta lo script deve mettere oggi")
+        self.assertEqual(r["riga"]["conto"], "N26",
+                         "il conto non si chiede: perso quello, vale il predefinito")
         self.assertEqual(r["riga"]["descrizione"], "",
                          "la descrizione buttata via non si puo' recuperare: se qui "
                          "comparisse, arriverebbe da qualche stato nascosto")

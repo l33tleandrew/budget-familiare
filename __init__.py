@@ -20,7 +20,7 @@ Quello che resta al modello e' l'unica cosa che sa fare meglio del codice:
 capire che "benzina 50" e' una spesa, e tirarne fuori i campi.
 """
 from . import budget_sheets, tools
-from .schemas import REGISTRA_TRANSAZIONE
+from .schemas import schema
 
 
 def forza_instradamento(**kwargs):
@@ -104,7 +104,7 @@ def register(ctx):
     ctx.register_tool(
         name="registra_transazione",
         toolset="budget",
-        schema=REGISTRA_TRANSAZIONE,
+        schema=schema(budget_sheets.CONTI),
         handler=tools.registra_transazione,
     )
 

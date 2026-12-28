@@ -49,13 +49,25 @@ installato, cioè due livelli sopra la sua cartella (`<profilo>/plugins/budget-f
 
 | Nel profilo | Cosa contiene |
 |---|---|
-| `.env` | `GOOGLE_SPREADSHEET_ID` e `ANNO_BUDGET`, chieste da `hermes plugins install`; facoltativa `GOOGLE_SHEET_NAME` (default `Transazioni <anno>`) |
+| `.env` | `GOOGLE_SPREADSHEET_ID` e `ANNO_BUDGET`, chieste da `hermes plugins install`; facoltative `GOOGLE_SHEET_NAME` (default `Transazioni <anno>`) e `CONTI` (vedi [I conti](#i-conti)) |
 | `google_client_secret.json` | il client OAuth «App desktop» del progetto Google Cloud |
 | `google_token.json` | token con refresh, creato da `setup_google.py` |
 
 Se manca l'id del foglio o l'anno, il plugin non registra niente: risponde che non è
 configurato e nomina la variabile da impostare. L'anno si cambia nel `.env`, dopo aver
 creato la scheda del nuovo anno sul foglio, e poi si riavvia Hermes.
+
+### I conti
+
+I conti ammessi nella colonna «conto» si elencano nel `.env` del profilo, separati da virgola:
+
+```
+CONTI=N26,BBVA,contanti
+```
+
+Il primo è il predefinito. Se il messaggio nomina un conto, maiuscole a parte, sul foglio va
+quello, scritto come nel `.env`; altrimenti va il predefinito. Non viene mai chiesto. Senza
+`CONTI` la colonna resta vuota. Dopo una modifica va riavviato Hermes.
 
 ### Su un'istanza nuova, passo per passo
 
@@ -75,9 +87,9 @@ Si può anche riusare il client di un'altra istanza: identifica l'app, non la fa
 > production»).
 
 **2. Il foglio.** Nell'account della famiglia, un foglio con una scheda
-`Transazioni <anno>` (es. `Transazioni 2026`). Il plugin scrive sette colonne, da A a G:
-data, tipo, categoria, sottocategoria, importo, descrizione, note. Conviene metterle come
-intestazioni in riga 1. L'id è nell'URL: `https://docs.google.com/spreadsheets/d/<ID>/edit`.
+`Transazioni <anno>` (es. `Transazioni 2026`). Il plugin scrive otto colonne, da A a H:
+data, tipo, categoria, sottocategoria, importo, descrizione, conto, note. Conviene metterle
+come intestazioni in riga 1. L'id è nell'URL: `https://docs.google.com/spreadsheets/d/<ID>/edit`.
 
 **3. Il plugin.**
 
@@ -160,7 +172,7 @@ python3 <profilo>/plugins/budget-familiare/budget_sheets.py append --importo 30 
 ## Test
 
 ```bash
-make test             # 314 test, nessuna rete, nessuna riga sul foglio
+make test             # 341 test, nessuna rete, nessuna riga sul foglio
 make plugin           # solo il plugin
 make eval             # rigioca le conversazioni di tests/casi_eval.json
 make eval-smemorato   # un modello che non ricorda niente deve arrivare in fondo

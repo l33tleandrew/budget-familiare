@@ -34,9 +34,10 @@ import budget_sheets as bs  # noqa: E402
 CASI_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "casi_eval.json")
 OGGI = datetime.now().strftime("%d/%m/%Y")
 MAX_GIRI = 10
-INTERVALLO_FINTO = "Transazioni 2026!A99:G99"
+INTERVALLO_FINTO = "Transazioni 2026!A99:H99"
 
-CAMPI_ESTRAIBILI = ("data", "importo", "categoria", "sottocategoria", "descrizione")
+CAMPI_ESTRAIBILI = ("data", "importo", "categoria", "sottocategoria", "descrizione",
+                    "conto")
 
 
 def _segnaposto():
@@ -89,10 +90,11 @@ class Giro:
 def chiama_script(argv, scritte):
     """Un giro di `budget_sheets.py append`, senza rete e senza scrittura vera."""
 
-    def finto_append_row(token, data, tipo, categoria, sottocategoria, importo, descrizione, note):
+    def finto_append_row(token, data, tipo, categoria, sottocategoria, importo,
+                         descrizione, conto, note):
         scritte.append({"data": data, "tipo": tipo, "categoria": categoria,
                         "sottocategoria": sottocategoria, "importo": importo,
-                        "descrizione": descrizione, "note": note})
+                        "descrizione": descrizione, "conto": conto, "note": note})
         return INTERVALLO_FINTO
 
     out, err, code = io.StringIO(), io.StringIO(), 0
@@ -273,7 +275,8 @@ def rapporto(classe=None, titolo="protocollo"):
         if r["riga"]:
             v = r["riga"]
             print(f"    RIGA    │ {v['data']} | {v['tipo']} | {v['categoria']} | "
-                  f"{v['sottocategoria'] or '—'} | {v['importo']} | {v['descrizione'] or '—'}")
+                  f"{v['sottocategoria'] or '—'} | {v['importo']} | {v['descrizione'] or '—'} | "
+                  f"{v['conto']}")
     print("\n" + "─" * 60)
     print(f"{len(casi) - len(falliti)}/{len(casi)} casi superati"
           + (f" — falliti: {', '.join(falliti)}" if falliti else ""))

@@ -50,7 +50,8 @@ Una voce in `casi_eval.json`:
   "messaggio": "il messaggio informale dell'utente",
   "interpretazione": {                  // i campi della PRIMA chiamata; "" = non deducibile
     "data": "", "categoria": "", "sottocategoria": "",
-    "importo": "40.00", "descrizione": "Spesa"
+    "importo": "40.00", "descrizione": "Spesa",
+    "conto": ""                         // facoltativo: assente vale ""
   },
   "valuta_interpretazione": true,       // false se l'interpretazione e' sbagliata apposta
   "risposte": ["2"],                    // cosa risponde l'utente, in ordine

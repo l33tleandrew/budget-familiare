@@ -54,6 +54,17 @@ class TestFormaDelloSchema(unittest.TestCase):
     def test_campi_tool_combacia_con_lo_schema(self):
         self.assertEqual(set(schemas.CAMPI_TOOL), set(PROPRIETA))
 
+    def test_i_conti_arrivano_dalla_configurazione(self):
+        """Nel sorgente non ce n'e' nessuno: cambiano da un'istanza all'altra."""
+        self.assertNotIn("enum", PROPRIETA["conto"])
+        schema = schemas.schema(("Carta Rossi", "contanti"))
+        self.assertEqual(schema["parameters"]["properties"]["conto"]["enum"],
+                         ["Carta Rossi", "contanti"])
+        self.assertNotIn("enum", PROPRIETA["conto"], "l'originale non va toccato")
+
+    def test_senza_conti_il_parametro_non_c_e(self):
+        self.assertNotIn("conto", schemas.schema(())["parameters"]["properties"])
+
     def test_il_trigger_tiene_le_sue_esche(self):
         """Sono gli esempi che fanno scattare il tool su un messaggio scarno. Se
         spariscono, sparisce l'attivazione automatica — che e' tutto il valore."""

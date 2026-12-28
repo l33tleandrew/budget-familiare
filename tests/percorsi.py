@@ -31,6 +31,9 @@ atexit.register(shutil.rmtree, os.environ["BUDGET_PROFILE_DIR"], True)
 # cambio d'anno renderebbe rossa in blocco ogni prova che esegue un turno.
 os.environ.setdefault("ANNO_BUDGET", str(datetime.now().year))
 os.environ.setdefault("GOOGLE_SPREADSHEET_ID", "foglio-di-prova")
+# Assegnato: i casi di eval nominano questi conti, e quelli dell'istanza vera
+# potrebbero essere altri.
+os.environ["CONTI"] = "N26,BBVA,contanti"
 
 REPO        = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT      = os.path.join(REPO, "budget_sheets.py")

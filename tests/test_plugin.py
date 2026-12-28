@@ -76,7 +76,7 @@ class ConPlugin(unittest.TestCase):
         self.scritte = []
         for nome, finta in (
                 ("get_access_token", lambda: "token-finto"),
-                ("append_row", lambda *riga: self.scritte.append(riga) or "X!A1:G1")):
+                ("append_row", lambda *riga: self.scritte.append(riga) or "X!A1:H1")):
             p = mock.patch.object(plugin.budget_sheets, nome, side_effect=finta)
             p.start()
             self.addCleanup(p.stop)
@@ -266,6 +266,18 @@ class TestHandler(ConPlugin):
                 grezzo = handler(args, session_id="s1")
                 self.assertIsInstance(grezzo, str)
                 json.loads(grezzo)
+
+    def test_il_conto_passa_dal_tool_al_foglio(self):
+        for args, atteso in (({"conto": "contanti"}, "contanti"), ({}, "N26")):
+            with self.subTest(args=args):
+                self.scritte.clear()
+                esito = self.chiama(importo="30", categoria="Supermercato", **args)
+                self.assertEqual(esito["stato"], "scritto")
+                self.assertEqual(self.scritte[0][-2:], (atteso, ""))
+
+    def test_lo_schema_registrato_ha_i_conti_configurati(self):
+        proprieta = self.ctx.tools["registra_transazione"]["schema"]["parameters"]["properties"]
+        self.assertEqual(proprieta["conto"]["enum"], list(plugin.budget_sheets.CONTI))
 
     def test_un_importo_impossibile_diventa_una_domanda(self):
         self.assertEqual(self.chiama(importo="abc")["stato"], "chiedi_importo")

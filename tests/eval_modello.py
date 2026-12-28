@@ -31,12 +31,12 @@ sys.path.insert(0, SCRIPTS)
 sys.path.insert(0, REPO)
 
 import budget_sheets as bs  # noqa: E402
-from schemas import REGISTRA_TRANSAZIONE, TRIGGER  # noqa: E402
+from schemas import TRIGGER, schema  # noqa: E402
 from eval_protocollo import carica_casi  # noqa: E402
 
 MODELLO = os.environ.get("EVAL_MODELLO", "claude-opus-5")
 OGGI = datetime.now().strftime("%d/%m/%Y")
-CAMPI = ("data", "categoria", "sottocategoria", "importo", "descrizione")
+CAMPI = ("data", "categoria", "sottocategoria", "importo", "descrizione", "conto")
 
 FORMATO = {
     "format": {
@@ -53,6 +53,8 @@ FORMATO = {
                 "importo": {"type": "string",
                             "description": "positivo, punto decimale, senza valuta, \"\" se assente"},
                 "descrizione": {"type": "string"},
+                "conto": {"type": "string", "enum": [*bs.CONTI, ""],
+                          "description": "\"\" se il messaggio non ne nomina uno"},
             },
             "required": list(CAMPI),
             "additionalProperties": False,
@@ -87,8 +89,11 @@ def leggi(percorso):
 def descrizioni_dei_campi():
     """Lo schema come lo vede il modello: l'unica cosa che legge a ogni turno,
     e quindi l'artefatto vero da valutare."""
-    props = REGISTRA_TRANSAZIONE["parameters"]["properties"]
-    return "\n".join(f"{nome}: {p['description']}" for nome, p in props.items())
+    righe = []
+    for nome, p in schema(bs.CONTI)["parameters"]["properties"].items():
+        ammessi = f" Valori ammessi: {', '.join(p['enum'])}." if "enum" in p else ""
+        righe.append(f"{nome}: {p['description']}{ammessi}")
+    return "\n".join(righe)
 
 
 def normalizza(campo, valore):
@@ -105,6 +110,9 @@ def normalizza(campo, valore):
         if valore in ("", OGGI):
             return ""
         return valore if bs.validate_data(valore) else None
+    if campo == "conto":
+        # Ometterlo e passare il predefinito producono la stessa riga.
+        return bs.trova_conto(valore) or bs.conto_predefinito()
     return valore
 
 
@@ -114,10 +122,10 @@ def confronta(caso, risposta):
     esiti = {}
     categoria = bs.validate_categoria(risposta.get("categoria", ""))
 
-    for campo in ("data", "importo", "categoria"):
+    for campo in ("data", "importo", "categoria", "conto"):
         ottenuto = normalizza(campo, risposta.get(campo, ""))
-        voluto = normalizza(campo, atteso[campo])
-        esiti[campo] = (ottenuto == voluto, risposta.get(campo, ""), atteso[campo])
+        voluto = normalizza(campo, atteso.get(campo, ""))
+        esiti[campo] = (ottenuto == voluto, risposta.get(campo, ""), atteso.get(campo, ""))
 
     # La sottocategoria ha senso solo dentro la categoria che il modello ha scelto.
     sotto = risposta.get("sottocategoria", "")

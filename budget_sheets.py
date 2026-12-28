@@ -127,12 +127,35 @@ def _anno(valore):
     return int(valore) if re.fullmatch(r"\d{4}", valore) else None
 
 
+def _piatto(s):
+    """Minuscolo e senza accenti, per confrontare quello che scrive l'utente.
+
+    "Sì", "SI", "si " diventano tutti "si"; "Cura / Benessere" diventa
+    "cura / benessere". Serve per i si'/no, i nomi di categoria e i conti.
+    """
+    s = unicodedata.normalize("NFD", str(s).strip().lower())
+    return "".join(c for c in s if not unicodedata.combining(c))
+
+
+def _conti(valore):
+    """I nomi separati da virgola, scritti come nel .env, senza vuoti ne' doppioni."""
+    nomi = {}
+    for voce in valore.split(","):
+        nome = " ".join(voce.split())
+        if nome:
+            nomi.setdefault(_piatto(nome), nome)
+    return tuple(nomi.values())
+
+
 # Le impostazioni per-istanza. Ognuna si legge dalla variabile che porta il suo
 # stesso nome: e' quello che permette a configurazione_mancante() di trovarle
 # per nome, e a plugin.yaml di dichiararle in `requires_env`.
 GOOGLE_SPREADSHEET_ID = _config("GOOGLE_SPREADSHEET_ID")
 ANNO_BUDGET           = _anno(_config("ANNO_BUDGET"))
 GOOGLE_SHEET_NAME     = _config("GOOGLE_SHEET_NAME") or f"Transazioni {ANNO_BUDGET}"
+# I conti ammessi: il primo e' il predefinito. Facoltativa, quindi fuori da
+# CONFIGURAZIONE: senza, la colonna resta vuota e la riga si scrive lo stesso.
+CONTI                 = _conti(_config("CONTI"))
 CONFIGURAZIONE        = ("GOOGLE_SPREADSHEET_ID", "ANNO_BUDGET")
 
 
@@ -163,7 +186,8 @@ except ValueError:
 # ha tutti i campi, e qualunque risposta — anche "no" — la farebbe scrivere.
 BOZZA_VERSIONE = 2
 
-CAMPI = ("data", "importo", "categoria", "sottocategoria", "descrizione", "note")
+CAMPI = ("data", "importo", "categoria", "sottocategoria", "descrizione", "conto",
+         "note")
 
 # ─────────────────────────────────────────────
 # Auth helpers
@@ -326,16 +350,6 @@ def leggi_tassonomia():
 
     _TASSONOMIA_CACHE = categorie
     return categorie
-
-
-def _piatto(s):
-    """Minuscolo e senza accenti, per confrontare quello che scrive l'utente.
-
-    "Sì", "SI", "si " diventano tutti "si"; "Cura / Benessere" diventa
-    "cura / benessere". Serve sia per i si'/no sia per i nomi di categoria.
-    """
-    s = unicodedata.normalize("NFD", str(s).strip().lower())
-    return "".join(c for c in s if not unicodedata.combining(c))
 
 
 def trova_categoria(valore):
@@ -697,6 +711,27 @@ def _stessa_categoria(a, b):
     return ca["nome"] == cb["nome"]
 
 
+def trova_conto(valore):
+    """Il conto nominato in `valore`, scritto come sul foglio, oppure "".
+
+    Si cerca il nome e non l'uguaglianza: "in contanti" non deve finire in
+    silenzio sul conto predefinito. Con due conti nominati non si tira a
+    indovinare.
+    """
+    if not CONTI:
+        return ""
+    per_nome = {_piatto(c): c for c in CONTI}
+    # Il piu' lungo prima: "Carta Rossi" non e' anche "Carta".
+    nomi = "|".join(re.escape(n) for n in sorted(per_nome, key=len, reverse=True))
+    trovati = set(re.findall(rf"(?<!\w)(?:{nomi})(?!\w)", _piatto(valore or "")))
+    return per_nome[trovati.pop()] if len(trovati) == 1 else ""
+
+
+def conto_predefinito():
+    """Il conto di chi non ne nomina uno, "" se l'istanza non ne ha configurati."""
+    return CONTI[0] if CONTI else ""
+
+
 def unisci(campi, nuovi):
     """Fonde nella bozza i campi nuovi, ignorando quelli non passati (None).
 
@@ -711,6 +746,10 @@ def unisci(campi, nuovi):
             continue
         if chiave == "categoria" and not _stessa_categoria(valore, campi.get("categoria")):
             campi["sottocategoria"] = ""  # appartiene alla categoria di prima
+        if chiave == "conto" and not trova_conto(valore):
+            # Non si chiede mai, quindi un "" passato a un turno successivo
+            # riporterebbe al predefinito il conto detto all'inizio, senza rumore.
+            continue
         campi[chiave] = valore
     return campi
 
@@ -725,6 +764,9 @@ def normalizza(campi):
     chiamante doveva ricordarseli.
     """
     campi = dict(campi)
+
+    # Prima di tutto il resto perche' non puo' fermare il dialogo: non si chiede mai.
+    campi["conto"] = trova_conto(campi.get("conto")) or conto_predefinito()
 
     if not campi.get("data"):
         campi["data"] = datetime.now().strftime("%d/%m/%Y")
@@ -788,7 +830,7 @@ def risolvi_risposta(stato, testo):
 
 ETICHETTE = (("Importo", "importo"), ("Data", "data"), ("Tipo", "tipo"),
              ("Categoria", "categoria"), ("Sottocategoria", "sottocategoria"),
-             ("Descrizione", "descrizione"), ("Note", "note"))
+             ("Descrizione", "descrizione"), ("Conto", "conto"), ("Note", "note"))
 
 
 def riepilogo(campi, tipo):
@@ -908,11 +950,12 @@ def componi_messaggio(stato, campi, rifiutato="", tipo="", dettaglio=""):
 # Operazioni sullo sheet
 # ─────────────────────────────────────────────
 
-def append_row(access_token, data, tipo, categoria, sottocategoria, importo, descrizione, note):
-    row = [[data, tipo, categoria, sottocategoria, float(importo), descrizione, note]]
+def append_row(access_token, data, tipo, categoria, sottocategoria, importo, descrizione,
+               conto, note):
+    row = [[data, tipo, categoria, sottocategoria, float(importo), descrizione, conto, note]]
     url = (
         f"https://sheets.googleapis.com/v4/spreadsheets/{GOOGLE_SPREADSHEET_ID}"
-        f"/values/{urllib.parse.quote(GOOGLE_SHEET_NAME)}!A:G:append"
+        f"/values/{urllib.parse.quote(GOOGLE_SHEET_NAME)}!A:H:append"
         f"?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS"
     )
     result, _ = _api_request("POST", url, access_token, body={"values": row})
@@ -958,6 +1001,7 @@ def _emetti(stato, campi, rifiutato="", tipo="", intervallo="", opzioni=None):
         "sottocategoria": campi.get("sottocategoria", ""),
         "tipo": tipo,
         "descrizione": campi.get("descrizione", ""),
+        "conto": campi.get("conto", ""),
         "note": campi.get("note", ""),
         "opzioni": opzioni or [],
         "intervallo": intervallo,
@@ -1008,7 +1052,8 @@ def in_dialogo():
 
 
 def esegui(*, nuova=False, annulla=False, risposta=None, data=None, importo=None,
-           categoria=None, sottocategoria=None, descrizione=None, note=None):
+           categoria=None, sottocategoria=None, descrizione=None, conto=None,
+           note=None):
     """Un turno di dialogo. Ritorna il payload: non stampa e non esce.
 
     E' il punto d'ingresso per chi chiama lo script da dentro un processo. La
@@ -1018,17 +1063,17 @@ def esegui(*, nuova=False, annulla=False, risposta=None, data=None, importo=None
     try:
         _turno(nuova=nuova, annulla=annulla, risposta=risposta, data=data,
                importo=importo, categoria=categoria, sottocategoria=sottocategoria,
-               descrizione=descrizione, note=note)
+               descrizione=descrizione, conto=conto, note=note)
     except _Risultato as risultato:
         return risultato.payload
     raise AssertionError("_turno finisce sempre con _emetti")
 
 
 def _turno(*, nuova, annulla, risposta, data, importo, categoria,
-           sottocategoria, descrizione, note):
+           sottocategoria, descrizione, conto, note):
     passati = {"data": data, "importo": importo, "categoria": categoria,
                "sottocategoria": sottocategoria, "descrizione": descrizione,
-               "note": note}
+               "conto": conto, "note": note}
 
     with _bozza_lock():
         if annulla:
@@ -1127,7 +1172,7 @@ def _turno(*, nuova, annulla, risposta, data, importo, categoria,
     try:
         intervallo = append_row(token, campi["data"], tipo, campi["categoria"],
                                 campi["sottocategoria"], campi["importo"],
-                                campi["descrizione"], campi["note"])
+                                campi["descrizione"], campi["conto"], campi["note"])
     except Exception as e:
         _fallita("errore_scrittura", e)
 
@@ -1150,6 +1195,8 @@ def main():
     p.add_argument("--sottocategoria", default=None)
     p.add_argument("--importo",        default=None, help="Importo positivo (es. 23.50)")
     p.add_argument("--descrizione",    default=None)
+    p.add_argument("--conto",          default=None,
+                   help="Uno dei nomi in CONTI (default: il primo)")
     p.add_argument("--note",           default=None)
 
     args = parser.parse_args()
@@ -1161,7 +1208,7 @@ def main():
     payload = esegui(nuova=args.nuova, annulla=args.annulla, risposta=args.risposta,
                      data=args.data, importo=args.importo, categoria=args.categoria,
                      sottocategoria=args.sottocategoria, descrizione=args.descrizione,
-                     note=args.note)
+                     conto=args.conto, note=args.note)
     print(json.dumps(payload, ensure_ascii=False, indent=2))
     sys.exit(EXIT.get(payload["stato"], 3))
 

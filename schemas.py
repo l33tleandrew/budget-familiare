@@ -10,6 +10,8 @@ Quindi: quello che il modello deve sapere sta qui, e solo qui. Le descrizioni
 dei parametri non sono documentazione, sono il prompt.
 """
 
+import copy
+
 TRIGGER = (
     "Registra una transazione economica (spesa o entrata) nel foglio Budget su "
     "Google Sheets. Usa questo tool ogni volta che l'utente menziona una spesa, "
@@ -80,6 +82,15 @@ REGISTRA_TRANSAZIONE = {
                     "la categoria. Si decide una volta sola: non chiederla mai."
                 ),
             },
+            # L'enum manca apposta: lo mette schema().
+            "conto": {
+                "type": "string",
+                "description": (
+                    "Solo se uno dei valori ammessi compare nel messaggio dell'utente, "
+                    "maiuscole a parte; altrimenti ometti. Non dedurlo da altro "
+                    "(\"carta\", \"bonifico\") e non chiederlo mai."
+                ),
+            },
             "note": {
                 "type": "string",
                 "description": "Sempre stringa vuota.",
@@ -95,8 +106,24 @@ REGISTRA_TRANSAZIONE = {
     },
 }
 
+
+def schema(conti):
+    """Lo schema con i conti dell'istanza, che si leggono dalla configurazione.
+
+    Senza conti il parametro sparisce: offrirlo senza valori ammessi sarebbe un
+    invito a inventarne uno.
+    """
+    completo = copy.deepcopy(REGISTRA_TRANSAZIONE)
+    proprieta = completo["parameters"]["properties"]
+    if conti:
+        proprieta["conto"]["enum"] = list(conti)
+    else:
+        del proprieta["conto"]
+    return completo
+
+
 # I parametri che l'handler gira allo script. `nuova` non c'e' e non e' una
 # dimenticanza: decidere se il turno apre una transazione nuova o ne continua una
 # non e' un giudizio, e' una lettura del disco. La fa il middleware.
 CAMPI_TOOL = ("risposta", "data", "importo", "categoria", "sottocategoria",
-              "descrizione", "note", "annulla")
+              "descrizione", "conto", "note", "annulla")

@@ -7,7 +7,7 @@ permalink: /privacy/
 # Privacy Policy — budget-familiare
 
 **Effective date:** October 25, 2026
-**Last updated:** October 25, 2026
+**Last updated:** December 28, 2026
 
 ## 1. Scope
 
@@ -50,7 +50,9 @@ sheet names, which are shown on the installer's terminal and not stored.
 ### 3.2 Data provided by the user
 
 To record a transaction, the user provides its details in conversation: date, type
-(expense or income), category, subcategory, amount, description and notes.
+(expense or income), category, subcategory, amount, description, the name of the
+account it was paid from (a label such as "N26" or "cash", never account numbers or
+credentials) and notes.
 
 ### 3.3 Data not collected
 

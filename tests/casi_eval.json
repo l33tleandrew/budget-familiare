@@ -397,6 +397,85 @@
         "sottocategoria": "Bar",
         "importo": 8.5
       }
+    },
+    {
+      "id": "conto-contanti",
+      "descrizione": "Il conto nominato nel messaggio arriva sul foglio.",
+      "messaggio": "spesa al supermercato 20 euro in contanti",
+      "interpretazione": {
+        "data": "",
+        "categoria": "Supermercato",
+        "sottocategoria": "",
+        "importo": "20.00",
+        "descrizione": "Spesa al supermercato",
+        "conto": "contanti"
+      },
+      "valuta_interpretazione": true,
+      "risposte": [],
+      "stati_attesi": [],
+      "esito": "scritta",
+      "riga_attesa": {
+        "data": "OGGI",
+        "tipo": "Uscita",
+        "categoria": "Supermercato",
+        "sottocategoria": "",
+        "importo": 20.0,
+        "conto": "contanti"
+      }
+    },
+    {
+      "id": "conto-sopravvive-al-dialogo",
+      "descrizione": "Il conto detto nel primo messaggio resta anche se lo script deve chiedere la categoria.",
+      "messaggio": "pagati 45 con bbva",
+      "interpretazione": {
+        "data": "",
+        "categoria": "",
+        "sottocategoria": "",
+        "importo": "45.00",
+        "descrizione": "",
+        "conto": "BBVA"
+      },
+      "valuta_interpretazione": true,
+      "risposte": [
+        "2"
+      ],
+      "stati_attesi": [
+        "chiedi_categoria"
+      ],
+      "esito": "scritta",
+      "riga_attesa": {
+        "data": "OGGI",
+        "tipo": "Uscita",
+        "categoria": "Supermercato",
+        "sottocategoria": "",
+        "importo": 45.0,
+        "conto": "BBVA"
+      }
+    },
+    {
+      "id": "conto-non-nominato",
+      "descrizione": "«Con la carta» non nomina un conto: vale il predefinito, senza chiederlo.",
+      "messaggio": "spesa al supermercato 32,10 con la carta",
+      "interpretazione": {
+        "data": "",
+        "categoria": "Supermercato",
+        "sottocategoria": "",
+        "importo": "32.10",
+        "descrizione": "Spesa al supermercato",
+        "conto": ""
+      },
+      "valuta_interpretazione": true,
+      "risposte": [],
+      "stati_attesi": [],
+      "esito": "scritta",
+      "riga_attesa": {
+        "data": "OGGI",
+        "tipo": "Uscita",
+        "categoria": "Supermercato",
+        "sottocategoria": "",
+        "importo": 32.1,
+        "conto": "N26"
+      }
     }
   ]
 }

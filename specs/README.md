@@ -16,6 +16,7 @@ con criteri di accettazione che passano o falliscono. Si prendono in carico uno 
 | 06 | [Consenso OAuth incluso](06-consenso-oauth-incluso.md) | **fatto** | 05 |
 | 07 | [Il profilo dalla posizione del plugin](07-profilo-dalla-posizione-del-plugin.md) | **fatto** | 05 |
 | 08 | [Niente conferma](08-niente-conferma.md) | **fatto** | — |
+| 09 | [Il conto della transazione](09-conto.md) | **fatto** | 05 |
 
 Più un file che **non è uno spec**: [`arretrato-date.md`](arretrato-date.md), dove stanno le
 famiglie di date valutate e rinviate, con le misure che le motivano. Ha assorbito i due spec
@@ -34,7 +35,8 @@ a che fare con quelli.
  │    └── arretrato-date.md           ◇ non uno spec: le voci rinviate
  └── 05  configurazione per istanza  ◆ il plugin su un'altra istanza Hermes (anche da 02)
       ├── 06  consenso OAuth incluso
-      └── 07  profilo dalla posizione del plugin  ◆ correzione: HERMES_HOME sbagliava
+      ├── 07  profilo dalla posizione del plugin  ◆ correzione: HERMES_HOME sbagliava
+      └── 09  conto della transazione
 
 08  niente conferma                   ◆ indipendente
 ```
